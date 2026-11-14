@@ -112,7 +112,7 @@ bool OMR::X86::Instruction::isPatchBarrier(TR::CodeGenerator *cg)
         || kind == TR::Instruction::IsAlignment;
 }
 
-void OMR::X86::Instruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
+void OMR::X86::Instruction::assignRegisters()
 {
     if (!getDependencyConditions()) {
         // Fast path when there are no dependency conditions.
@@ -121,10 +121,10 @@ void OMR::X86::Instruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
     }
 
     if (getOpCodeValue() != OP::assocreg) {
-        getDependencyConditions()->assignPostConditionRegisters(self(), kindsToBeAssigned, cg());
-        getDependencyConditions()->assignPreConditionRegisters(self(), kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(self(), cg());
+        getDependencyConditions()->assignPreConditionRegisters(self(), cg());
     } else if ((getOpCodeValue() == OP::assocreg) && cg()->enableRegisterAssociations()) {
-        if (kindsToBeAssigned & TR_GPR_Mask) {
+        if (cg()->getRegisterKindsToAssign() & TR_GPR_Mask) {
             TR::Machine *machine = cg()->machine();
 
             // First traverse the existing associations and remove them
@@ -154,8 +154,7 @@ void OMR::X86::Instruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
             machine->setGPRWeightsFromAssociations();
         }
 
-        // Process FPR/XMM associations
-        if (kindsToBeAssigned & TR_FPR_Mask) {
+        if (cg()->getRegisterKindsToAssign() & TR_FPR_Mask) {
             TR::Machine *machine = cg()->machine();
 
             // Clear existing XMM associations

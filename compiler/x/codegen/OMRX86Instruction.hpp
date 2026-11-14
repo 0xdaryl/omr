@@ -254,7 +254,7 @@ public:
 
     int32_t getSizeOfProtectiveNop() { return _sizeOfProtectiveNop; }
 
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned);
+    virtual void assignRegisters();
     virtual int32_t estimateBinaryLength(int32_t currentEstimate);
     virtual uint8_t *generateBinaryEncoding();
     virtual OMR::X86::EnlargementResult enlarge(int32_t requestedEnlargementSize, int32_t maxEnlargementSize,
@@ -362,7 +362,7 @@ public:
     virtual TR::Snippet *getSnippetForGC();
     virtual uint8_t *generateBinaryEncoding();
     virtual int32_t estimateBinaryLength(int32_t currentEstimate);
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned);
+    virtual void assignRegisters();
     virtual uint8_t getBinaryLengthLowerBound();
     virtual OMR::X86::EnlargementResult enlarge(int32_t requestedEnlargementSize, int32_t maxEnlargementSize,
         bool allowPartialEnlargement);
@@ -371,7 +371,7 @@ public:
 
     virtual TR::X86LabelInstruction *getX86LabelInstruction();
 
-    void assignOutlinedInstructions(TR_RegisterKinds kindsToBeAssigned, TR::X86LabelInstruction *labelInstruction);
+    void assignOutlinedInstructions(TR::X86LabelInstruction *labelInstruction);
     void addPostDepsToOutlinedInstructionsBranch();
 
     void setOutlinedInstructionBranch(TR::X86LabelInstruction *li) { _outlinedInstructionBranch = li; }
@@ -823,7 +823,7 @@ public:
     virtual uint8_t getBinaryLengthLowerBound();
     virtual OMR::X86::EnlargementResult enlarge(int32_t requestedEnlargementSize, int32_t maxEnlargementSize,
         bool allowPartialEnlargement);
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned);
+    virtual void assignRegisters();
     virtual bool refsRegister(TR::Register *reg);
     virtual bool defsRegister(TR::Register *reg);
     virtual bool usesRegister(TR::Register *reg);
@@ -935,7 +935,7 @@ public:
 
     virtual uint8_t *generateOperand(uint8_t *cursor);
 
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned);
+    virtual void assignRegisters();
     virtual bool refsRegister(TR::Register *reg);
     virtual bool defsRegister(TR::Register *reg);
     virtual bool usesRegister(TR::Register *reg);
@@ -1144,7 +1144,7 @@ public:
      */
     virtual uint8_t *generateOperand(uint8_t *cursor);
 
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned);
+    virtual void assignRegisters();
     virtual bool refsRegister(TR::Register *reg);
     virtual bool defsRegister(TR::Register *reg);
     virtual bool usesRegister(TR::Register *reg);
@@ -1222,7 +1222,7 @@ public:
      *    The address after last operand byte
      */
     virtual uint8_t *generateOperand(uint8_t *cursor);
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned);
+    virtual void assignRegisters();
     virtual bool refsRegister(TR::Register *reg);
     virtual bool defsRegister(TR::Register *reg);
     virtual bool usesRegister(TR::Register *reg);
@@ -1277,7 +1277,7 @@ public:
      *    The address after last operand byte
      */
     virtual uint8_t *generateOperand(uint8_t *cursor);
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned);
+    virtual void assignRegisters();
     virtual bool refsRegister(TR::Register *reg);
     virtual bool defsRegister(TR::Register *reg);
     virtual bool usesRegister(TR::Register *reg);
@@ -1464,7 +1464,7 @@ public:
         bool allowPartialEnlargement);
 
     virtual TR::Snippet *getSnippetForGC();
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned);
+    virtual void assignRegisters();
     virtual bool refsRegister(TR::Register *reg);
     virtual bool defsRegister(TR::Register *reg);
     virtual bool usesRegister(TR::Register *reg);
@@ -1522,7 +1522,7 @@ public:
         return _relocations[index];
     }
 
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned);
+    virtual void assignRegisters();
 };
 
 class X86CallMemInstruction : public TR::X86MemInstruction {
@@ -1548,7 +1548,7 @@ public:
 
     int32_t getAdjustsFramePointerBy() { return _adjustsFramePointerBy; }
 
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned);
+    virtual void assignRegisters();
 
     virtual void adjustVFPState(TR_VFPState *state, TR::CodeGenerator *cg)
     {
@@ -1684,7 +1684,7 @@ public:
 
     virtual uint8_t *generateOperand(uint8_t *cursor);
 
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned);
+    virtual void assignRegisters();
     virtual bool refsRegister(TR::Register *reg);
     virtual bool defsRegister(TR::Register *reg);
     virtual bool usesRegister(TR::Register *reg);
@@ -1742,7 +1742,7 @@ public:
 
     virtual uint8_t *generateOperand(uint8_t *cursor);
 
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned);
+    virtual void assignRegisters();
     virtual bool refsRegister(TR::Register *reg);
     virtual bool defsRegister(TR::Register *reg);
     virtual bool usesRegister(TR::Register *reg);
@@ -1861,7 +1861,7 @@ public:
     virtual OMR::X86::EnlargementResult enlarge(int32_t requestedEnlargementSize, int32_t maxEnlargementSize,
         bool allowPartialEnlargement);
 
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned);
+    virtual void assignRegisters();
 
     virtual TR::Snippet *getSnippetForGC();
     virtual bool refsRegister(TR::Register *reg);
@@ -1954,7 +1954,7 @@ public:
      */
     virtual uint8_t *generateOperand(uint8_t *cursor);
 
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned);
+    virtual void assignRegisters();
     virtual bool refsRegister(TR::Register *reg);
     virtual bool usesRegister(TR::Register *reg);
 
@@ -2050,7 +2050,7 @@ public:
      *    The address after last operand byte
      */
     virtual uint8_t *generateOperand(uint8_t *cursor);
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned);
+    virtual void assignRegisters();
     virtual bool refsRegister(TR::Register *reg);
     virtual bool usesRegister(TR::Register *reg);
 
@@ -2356,7 +2356,7 @@ public:
 
     const TR_VFPState &getSavedState() { return _savedState; }
 
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned);
+    virtual void assignRegisters();
 
     virtual void adjustVFPState(TR_VFPState *state, TR::CodeGenerator *cg)
     {
@@ -2390,7 +2390,7 @@ public:
 
     TR::X86VFPDedicateInstruction *getDedicateInstruction() { return _dedicateInstruction; }
 
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned);
+    virtual void assignRegisters();
 
     virtual void adjustVFPState(TR_VFPState *state, TR::CodeGenerator *cg)
     {
@@ -2441,7 +2441,7 @@ public:
 
     int32_t getStackPointerAdjustment() { return _stackPointerAdjustment; }
 
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned);
+    virtual void assignRegisters();
 
     virtual void adjustVFPState(TR_VFPState *state, TR::CodeGenerator *cg)
     {

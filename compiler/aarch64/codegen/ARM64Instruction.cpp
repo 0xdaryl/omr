@@ -28,7 +28,7 @@
 
 // TR::ARM64LabelInstruction:: member functions
 
-void TR::ARM64LabelInstruction::assignRegistersForOutOfLineCodeSection(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64LabelInstruction::assignRegistersForOutOfLineCodeSection()
 {
     TR::Compilation *comp = cg()->comp();
     OMR::Logger *log = comp->log();
@@ -44,21 +44,21 @@ void TR::ARM64LabelInstruction::assignRegistersForOutOfLineCodeSection(TR_Regist
     }
 }
 
-void TR::ARM64LabelInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64LabelInstruction::assignRegisters()
 {
     TR::RegisterDependencyConditions *cond = getDependencyConditions();
 
     if (cond) {
-        cond->assignPostConditionRegisters(self(), kindToBeAssigned, cg());
-        cond->assignPreConditionRegisters(getPrev(), kindToBeAssigned, cg());
+        cond->assignPostConditionRegisters(self(), cg());
+        cond->assignPreConditionRegisters(getPrev(), cg());
     }
 
-    assignRegistersForOutOfLineCodeSection(kindToBeAssigned);
+    assignRegistersForOutOfLineCodeSection();
 }
 
 // TR::ARM64BranchInstruction:: member functions
 
-void TR::ARM64BranchInstruction::assignRegistersForOutOfLineCodeSection(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64BranchInstruction::assignRegistersForOutOfLineCodeSection()
 {
     TR::Compilation *comp = cg()->comp();
     OMR::Logger *log = comp->log();
@@ -73,7 +73,7 @@ void TR::ARM64BranchInstruction::assignRegistersForOutOfLineCodeSection(TR_Regis
         TR_ASSERT(oi, "Could not find ARM64OutOfLineCodeSection stream from label.  instr=%p, label=%p", this,
             getLabelSymbol());
         if (!oi->hasBeenRegisterAssigned())
-            oi->assignRegisters(kindToBeAssigned);
+            oi->assignRegisters();
     }
     if (getLabelSymbol()->isEndOfColdInstructionStream()) {
         // This if statement prevents RA to restore register snapshot on regular branches to the
@@ -100,24 +100,24 @@ void TR::ARM64BranchInstruction::assignRegistersForOutOfLineCodeSection(TR_Regis
     }
 }
 
-void TR::ARM64BranchInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64BranchInstruction::assignRegisters()
 {
     TR::RegisterDependencyConditions *cond = getDependencyConditions();
 
     if (cond) {
-        cond->assignPostConditionRegisters(self(), kindToBeAssigned, cg());
-        cond->assignPreConditionRegisters(getPrev(), kindToBeAssigned, cg());
+        cond->assignPostConditionRegisters(self(), cg());
+        cond->assignPreConditionRegisters(getPrev(), cg());
     }
 
-    assignRegistersForOutOfLineCodeSection(kindToBeAssigned);
+    assignRegistersForOutOfLineCodeSection();
 }
 
 // TR::ARM64AdminInstruction member functions
 
-void TR::ARM64AdminInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64AdminInstruction::assignRegisters()
 {
     if (getOpCodeValue() != OP::assocreg) {
-        OMR::ARM64::Instruction::assignRegisters(kindToBeAssigned);
+        OMR::ARM64::Instruction::assignRegisters();
     } else if (cg()->enableRegisterAssociations()) {
         TR::Machine *machine = cg()->machine();
 
@@ -163,17 +163,17 @@ bool TR::ARM64Trg1Instruction::defsRealRegister(TR::Register *reg)
     return (reg == getTargetRegister()->getAssignedRegister());
 }
 
-void TR::ARM64Trg1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64Trg1Instruction::assignRegisters()
 {
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     TR::Machine *machine = cg()->machine();
     TR::Register *targetVirtual = getTargetRegister();
     setTargetRegister(machine->assignOneRegister(this, targetVirtual));
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 }
 
 // TR::ARM64Trg1Src1Instruction:: member functions
@@ -192,14 +192,14 @@ bool TR::ARM64Trg1Src1Instruction::defsRealRegister(TR::Register *reg)
     return (reg == getTargetRegister()->getAssignedRegister());
 }
 
-void TR::ARM64Trg1Src1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64Trg1Src1Instruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::Register *target1Virtual = getTargetRegister();
     TR::Register *source1Virtual = getSource1Register();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     target1Virtual->block();
     TR::RealRegister *assignedSource1Register = machine->assignOneRegister(this, source1Virtual);
@@ -210,7 +210,7 @@ void TR::ARM64Trg1Src1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssi
     source1Virtual->unblock();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 
     setTargetRegister(assignedTarget1Register);
     setSource1Register(assignedSource1Register);
@@ -235,7 +235,7 @@ bool TR::ARM64Trg1Src2Instruction::defsRealRegister(TR::Register *reg)
     return (reg == getTargetRegister()->getAssignedRegister());
 }
 
-void TR::ARM64Trg1Src2Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64Trg1Src2Instruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::Register *target1Virtual = getTargetRegister();
@@ -243,7 +243,7 @@ void TR::ARM64Trg1Src2Instruction::assignRegisters(TR_RegisterKinds kindToBeAssi
     TR::Register *source2Virtual = getSource2Register();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     source1Virtual->block();
     target1Virtual->block();
@@ -264,7 +264,7 @@ void TR::ARM64Trg1Src2Instruction::assignRegisters(TR_RegisterKinds kindToBeAssi
     source2Virtual->unblock();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 
     setTargetRegister(assignedTarget1Register);
     setSource1Register(assignedSource1Register);
@@ -291,7 +291,7 @@ bool TR::ARM64Trg1Src3Instruction::defsRealRegister(TR::Register *reg)
     return (reg == getTargetRegister()->getAssignedRegister());
 }
 
-void TR::ARM64Trg1Src3Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64Trg1Src3Instruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::Register *target1Virtual = getTargetRegister();
@@ -300,7 +300,7 @@ void TR::ARM64Trg1Src3Instruction::assignRegisters(TR_RegisterKinds kindToBeAssi
     TR::Register *source3Virtual = getSource3Register();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     source2Virtual->block();
     source1Virtual->block();
@@ -335,7 +335,7 @@ void TR::ARM64Trg1Src3Instruction::assignRegisters(TR_RegisterKinds kindToBeAssi
     source3Virtual->unblock();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 
     setTargetRegister(assignedTarget1Register);
     setSource1Register(assignedSource1Register);
@@ -359,14 +359,14 @@ bool TR::ARM64MemSrc1Instruction::defsRegister(TR::Register *reg) { return false
 
 bool TR::ARM64MemSrc1Instruction::defsRealRegister(TR::Register *reg) { return false; }
 
-void TR::ARM64MemSrc1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64MemSrc1Instruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::MemoryReference *mref = getMemoryReference();
     TR::Register *sourceVirtual = getSource1Register();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     mref->blockRegisters();
     setSource1Register(machine->assignOneRegister(this, sourceVirtual));
@@ -377,7 +377,7 @@ void TR::ARM64MemSrc1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssig
     sourceVirtual->unblock();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 }
 
 // TR::ARM64MemSrc2Instruction:: member functions
@@ -396,7 +396,7 @@ bool TR::ARM64MemSrc2Instruction::defsRegister(TR::Register *reg) { return false
 
 bool TR::ARM64MemSrc2Instruction::defsRealRegister(TR::Register *reg) { return false; }
 
-void TR::ARM64MemSrc2Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64MemSrc2Instruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::MemoryReference *mref = getMemoryReference();
@@ -404,7 +404,7 @@ void TR::ARM64MemSrc2Instruction::assignRegisters(TR_RegisterKinds kindToBeAssig
     TR::Register *source2Virtual = getSource2Register();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     mref->blockRegisters();
     source2Virtual->block();
@@ -425,7 +425,7 @@ void TR::ARM64MemSrc2Instruction::assignRegisters(TR_RegisterKinds kindToBeAssig
     source1Virtual->unblock();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 }
 
 // TR::ARM64Trg1MemInstruction:: member functions
@@ -464,14 +464,14 @@ bool TR::ARM64Trg1MemInstruction::defsRealRegister(TR::Register *reg)
     return (reg == getTargetRegister()->getAssignedRegister());
 }
 
-void TR::ARM64Trg1MemInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64Trg1MemInstruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::MemoryReference *mref = getMemoryReference();
     TR::Register *targetVirtual = getTargetRegister();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     mref->blockRegisters();
     setTargetRegister(machine->assignOneRegister(this, targetVirtual));
@@ -482,7 +482,7 @@ void TR::ARM64Trg1MemInstruction::assignRegisters(TR_RegisterKinds kindToBeAssig
     targetVirtual->unblock();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 }
 
 // TR::ARM64Trg2MemInstruction:: member functions
@@ -504,7 +504,7 @@ bool TR::ARM64Trg2MemInstruction::defsRealRegister(TR::Register *reg)
     return (reg == getTargetRegister()->getAssignedRegister() || reg == getTarget2Register()->getAssignedRegister());
 }
 
-void TR::ARM64Trg2MemInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64Trg2MemInstruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::MemoryReference *mref = getMemoryReference();
@@ -512,7 +512,7 @@ void TR::ARM64Trg2MemInstruction::assignRegisters(TR_RegisterKinds kindToBeAssig
     TR::Register *targetVirtual2 = getTarget2Register();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     mref->blockRegisters();
     targetVirtual2->block();
@@ -533,7 +533,7 @@ void TR::ARM64Trg2MemInstruction::assignRegisters(TR_RegisterKinds kindToBeAssig
     targetVirtual1->unblock();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 }
 
 // TR::ARM64MemInstruction:: member functions
@@ -566,17 +566,17 @@ bool TR::ARM64MemInstruction::defsRegister(TR::Register *reg) { return false; }
 
 bool TR::ARM64MemInstruction::defsRealRegister(TR::Register *reg) { return false; }
 
-void TR::ARM64MemInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64MemInstruction::assignRegisters()
 {
     TR::MemoryReference *mref = getMemoryReference();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     mref->assignRegisters(this, cg());
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 }
 
 // TR::ARM64Trg1MemSrc1Instruction:: member functions
@@ -598,7 +598,7 @@ bool TR::ARM64Trg1MemSrc1Instruction::defsRealRegister(TR::Register *reg)
     return (reg == getTargetRegister()->getAssignedRegister());
 }
 
-void TR::ARM64Trg1MemSrc1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64Trg1MemSrc1Instruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::MemoryReference *mref = getMemoryReference();
@@ -606,7 +606,7 @@ void TR::ARM64Trg1MemSrc1Instruction::assignRegisters(TR_RegisterKinds kindToBeA
     TR::Register *targetVirtual = getTargetRegister();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     mref->blockRegisters();
     sourceVirtual->block();
@@ -627,7 +627,7 @@ void TR::ARM64Trg1MemSrc1Instruction::assignRegisters(TR_RegisterKinds kindToBeA
     sourceVirtual->unblock();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 }
 
 // TR::ARM64Src1Instruction:: member functions
@@ -640,18 +640,18 @@ bool TR::ARM64Src1Instruction::defsRegister(TR::Register *reg) { return false; }
 
 bool TR::ARM64Src1Instruction::defsRealRegister(TR::Register *reg) { return false; }
 
-void TR::ARM64Src1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64Src1Instruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::Register *source1Virtual = getSource1Register();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     TR::RealRegister *assignedSource1Register = machine->assignOneRegister(this, source1Virtual);
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 
     setSource1Register(assignedSource1Register);
 }
@@ -672,14 +672,14 @@ bool TR::ARM64Src2Instruction::defsRegister(TR::Register *reg) { return false; }
 
 bool TR::ARM64Src2Instruction::defsRealRegister(TR::Register *reg) { return false; }
 
-void TR::ARM64Src2Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64Src2Instruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::Register *source1Virtual = getSource1Register();
     TR::Register *source2Virtual = getSource2Register();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     source1Virtual->block();
     TR::RealRegister *assignedSource2Register = machine->assignOneRegister(this, source2Virtual);
@@ -690,7 +690,7 @@ void TR::ARM64Src2Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned
     source2Virtual->unblock();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 
     setSource1Register(assignedSource1Register);
     setSource2Register(assignedSource2Register);
@@ -706,14 +706,14 @@ bool TR::ARM64CompareBranchInstruction::defsRegister(TR::Register *reg) { return
 
 bool TR::ARM64CompareBranchInstruction::defsRealRegister(TR::Register *reg) { return false; }
 
-void TR::ARM64CompareBranchInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64CompareBranchInstruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::Register *source1Virtual = getSource1Register();
 
     if (getDependencyConditions()) {
         uint32_t numPreConditions = getDependencyConditions()->getAddCursorForPre();
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
         getDependencyConditions()->getPreConditions()->blockRegisters(numPreConditions);
     }
@@ -724,12 +724,12 @@ void TR::ARM64CompareBranchInstruction::assignRegisters(TR_RegisterKinds kindToB
         uint32_t numPreConditions = getDependencyConditions()->getAddCursorForPre();
         getDependencyConditions()->getPreConditions()->unblockRegisters(numPreConditions);
 
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
     }
 
     setSource1Register(assignedSource1Register);
 
-    assignRegistersForOutOfLineCodeSection(kindToBeAssigned);
+    assignRegistersForOutOfLineCodeSection();
 }
 
 // TR::ARM64TestBitBranchInstruction:: member functions
@@ -742,14 +742,14 @@ bool TR::ARM64TestBitBranchInstruction::defsRegister(TR::Register *reg) { return
 
 bool TR::ARM64TestBitBranchInstruction::defsRealRegister(TR::Register *reg) { return false; }
 
-void TR::ARM64TestBitBranchInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64TestBitBranchInstruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::Register *source1Virtual = getSource1Register();
 
     if (getDependencyConditions()) {
         uint32_t numPreConditions = getDependencyConditions()->getAddCursorForPre();
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
         getDependencyConditions()->getPreConditions()->blockRegisters(numPreConditions);
     }
@@ -760,12 +760,12 @@ void TR::ARM64TestBitBranchInstruction::assignRegisters(TR_RegisterKinds kindToB
         uint32_t numPreConditions = getDependencyConditions()->getAddCursorForPre();
         getDependencyConditions()->getPreConditions()->unblockRegisters(numPreConditions);
 
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
     }
 
     setSource1Register(assignedSource1Register);
 
-    assignRegistersForOutOfLineCodeSection(kindToBeAssigned);
+    assignRegistersForOutOfLineCodeSection();
 }
 
 // TR::ARM64RegBranchInstruction:: member functions
@@ -778,14 +778,14 @@ bool TR::ARM64RegBranchInstruction::defsRegister(TR::Register *reg) { return fal
 
 bool TR::ARM64RegBranchInstruction::defsRealRegister(TR::Register *reg) { return false; }
 
-void TR::ARM64RegBranchInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARM64RegBranchInstruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::Register *targetVirtual = getTargetRegister();
 
     if (getDependencyConditions()) {
         uint32_t numPreConditions = getDependencyConditions()->getAddCursorForPre();
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
         getDependencyConditions()->getPreConditions()->blockRegisters(numPreConditions);
     }
@@ -796,7 +796,7 @@ void TR::ARM64RegBranchInstruction::assignRegisters(TR_RegisterKinds kindToBeAss
         uint32_t numPreConditions = getDependencyConditions()->getAddCursorForPre();
         getDependencyConditions()->getPreConditions()->unblockRegisters(numPreConditions);
 
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
     }
 
     setTargetRegister(assignedTargetRegister);

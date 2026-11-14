@@ -152,9 +152,8 @@ public:
     virtual bool defsRealRegister(TR::Register *reg);
     /**
      * @brief Assigns registers
-     * @param[in] kindToBeAssigned : register kind
      */
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     /**
      * @brief Generates binary encoding of the instruction
@@ -288,9 +287,8 @@ public:
     virtual bool defsRealRegister(TR::Register *reg);
     /**
      * @brief Assigns registers
-     * @param[in] kindToBeAssigned : register kind
      */
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     /**
      * @brief Generates binary encoding of the instruction
@@ -397,9 +395,8 @@ public:
     virtual bool defsRealRegister(TR::Register *reg);
     /**
      * @brief Assigns registers
-     * @param[in] kindToBeAssigned : register kind
      */
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     /**
      * @brief Generates binary encoding of the instruction
@@ -518,9 +515,8 @@ public:
     virtual bool defsRealRegister(TR::Register *reg);
     /**
      * @brief Assigns registers
-     * @param[in] kindToBeAssigned : register kind
      */
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     /**
      * @brief Generates binary encoding of the instruction
@@ -624,9 +620,8 @@ public:
     virtual bool defsRealRegister(TR::Register *reg);
     /**
      * @brief Assigns registers
-     * @param[in] kindToBeAssigned : register kind
      */
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     /**
      * @brief Generates binary encoding of the instruction
@@ -819,9 +814,8 @@ public:
     virtual bool defsRealRegister(TR::Register *reg);
     /**
      * @brief Assigns registers
-     * @param[in] kindToBeAssigned : register kind
      */
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     /**
      * @brief Generates binary encoding of the instruction

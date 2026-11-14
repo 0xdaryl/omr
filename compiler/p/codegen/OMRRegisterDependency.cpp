@@ -354,22 +354,22 @@ void OMR::Power::RegisterDependencyConditions::addPostCondition(TR::Register *vr
 }
 
 void OMR::Power::RegisterDependencyConditions::assignPreConditionRegisters(TR::Instruction *currentInstruction,
-    TR_RegisterKinds kindToBeAssigned, TR::CodeGenerator *cg)
+    TR::CodeGenerator *cg)
 {
     if (_preConditions != NULL) {
         cg->clearRegisterAssignmentFlags();
         cg->setRegisterAssignmentFlag(TR_PreDependencyCoercion);
-        _preConditions->assignRegisters(currentInstruction, kindToBeAssigned, _addCursorForPre, cg);
+        _preConditions->assignRegisters(currentInstruction, _addCursorForPre, cg);
     }
 }
 
 void OMR::Power::RegisterDependencyConditions::assignPostConditionRegisters(TR::Instruction *currentInstruction,
-    TR_RegisterKinds kindToBeAssigned, TR::CodeGenerator *cg)
+    TR::CodeGenerator *cg)
 {
     if (_postConditions != NULL) {
         cg->clearRegisterAssignmentFlags();
         cg->setRegisterAssignmentFlag(TR_PostDependencyCoercion);
-        _postConditions->assignRegisters(currentInstruction, kindToBeAssigned, _addCursorForPost, cg);
+        _postConditions->assignRegisters(currentInstruction, _addCursorForPost, cg);
     }
 }
 
@@ -752,7 +752,7 @@ static void assignContendedRegisters(TR::Instruction *currentInstruction, TR::Re
 }
 
 void OMR::Power::RegisterDependencyGroup::assignRegisters(TR::Instruction *currentInstruction,
-    TR_RegisterKinds kindToBeAssigned, uint32_t numberOfRegisters, TR::CodeGenerator *cg)
+    uint32_t numberOfRegisters, TR::CodeGenerator *cg)
 {
     TR::Machine *machine = cg->machine();
     TR::Register *virtReg;

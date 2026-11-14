@@ -73,12 +73,10 @@ public:
     /**
      * @brief Assigns registers
      * @param[in] currentInstruction : current instruction
-     * @param[in] kindToBeAssigned : kind of register to be assigned
      * @param[in] numberOfRegisters : # of registers
      * @param[in] cg : code generator
      */
-    void assignRegisters(TR::Instruction *currentInstruction, TR_RegisterKinds kindToBeAssigned,
-        uint32_t numberOfRegisters, TR::CodeGenerator *cg);
+    void assignRegisters(TR::Instruction *currentInstruction, uint32_t numberOfRegisters, TR::CodeGenerator *cg);
 };
 
 class RegisterDependencyConditions : public OMR::RegisterDependencyConditions {
@@ -247,20 +245,16 @@ public:
     /**
      * @brief Assigns registers to pre-conditions
      * @param[in] currentInstruction : current instruction
-     * @param[in] kindToBeAssigned : register kind to be assigned
      * @param[in] cg : CodeGenerator
      */
-    void assignPreConditionRegisters(TR::Instruction *currentInstruction, TR_RegisterKinds kindToBeAssigned,
-        TR::CodeGenerator *cg);
+    void assignPreConditionRegisters(TR::Instruction *currentInstruction, TR::CodeGenerator *cg);
 
     /**
      * @brief Assigns registers to post-conditions
      * @param[in] currentInstruction : current instruction
-     * @param[in] kindToBeAssigned : register kind to be assigned
      * @param[in] cg : CodeGenerator
      */
-    void assignPostConditionRegisters(TR::Instruction *currentInstruction, TR_RegisterKinds kindToBeAssigned,
-        TR::CodeGenerator *cg);
+    void assignPostConditionRegisters(TR::Instruction *currentInstruction, TR::CodeGenerator *cg);
 
     /**
      * @brief Searches a register in pre-conditions

@@ -247,7 +247,7 @@ public:
 
     virtual void fillBinaryEncodingFields(uint32_t *cursor);
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
 
@@ -303,7 +303,7 @@ public:
         return _conditions->getSourceRegister(i);
     }
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
 
@@ -361,7 +361,7 @@ public:
     virtual void fillBinaryEncodingFields(uint32_t *cursor);
 
     virtual int32_t estimateBinaryLength(int32_t currentEstimate);
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 };
 
 class PPCDepLabelInstruction : public PPCLabelInstruction {
@@ -397,7 +397,7 @@ public:
 
     virtual TR::Register *getSourceRegister(uint32_t i) { return _conditions->getSourceRegister(i); }
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
 
@@ -502,7 +502,7 @@ public:
 
     virtual PPCConditionalBranchInstruction *getPPCConditionalBranchInstruction();
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
 
@@ -571,7 +571,7 @@ public:
         return _conditions->getSourceRegister(i - 1);
     }
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
 
@@ -686,9 +686,9 @@ public:
 
     virtual void fillBinaryEncodingFields(uint32_t *cursor);
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
-    void assignRegisters(TR_RegisterKinds kindToBeAssigned, bool excludeGPR0);
+    void assignRegisters(bool excludeGPR0);
 
     virtual bool refsRegister(TR::Register *reg);
 
@@ -756,7 +756,7 @@ public:
 
     virtual void fillBinaryEncodingFields(uint32_t *cursor);
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
 
@@ -800,7 +800,7 @@ public:
 
     virtual void fillBinaryEncodingFields(uint32_t *cursor);
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg)
     {
@@ -838,7 +838,7 @@ public:
 
     virtual void fillBinaryEncodingFields(uint32_t *cursor);
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
 
@@ -991,7 +991,7 @@ public:
 
     virtual void fillBinaryEncodingFields(uint32_t *cursor);
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
 
@@ -1070,7 +1070,7 @@ public:
 
     virtual void fillBinaryEncodingFields(uint32_t *cursor);
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
 
@@ -1105,7 +1105,7 @@ public:
     virtual void fillBinaryEncodingFields(uint32_t *cursor);
     virtual TR::Instruction *expandInstruction();
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
 
@@ -1181,7 +1181,7 @@ public:
 
     virtual void fillBinaryEncodingFields(uint32_t *cursor);
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
 
@@ -1281,7 +1281,7 @@ public:
     virtual void fillBinaryEncodingFields(uint32_t *cursor);
     virtual TR::Instruction *expandInstruction();
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
 
@@ -1457,7 +1457,7 @@ public:
 
     virtual bool usesRegister(TR::Register *reg);
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 };
 
 #ifdef J9_PROJECT_SPECIFIC

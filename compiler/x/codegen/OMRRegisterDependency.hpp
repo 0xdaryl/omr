@@ -103,8 +103,7 @@ public:
         return result;
     }
 
-    void assignRegisters(TR::Instruction *currentInstruction, TR_RegisterKinds kindsToBeAssigned,
-        uint32_t numberOfRegisters, TR::CodeGenerator *cg);
+    void assignRegisters(TR::Instruction *currentInstruction, uint32_t numberOfRegisters, TR::CodeGenerator *cg);
 
     void blockRealDependencyRegisters(uint32_t numberOfRegisters, TR::CodeGenerator *cg);
     void unblockRealDependencyRegisters(uint32_t numberOfRegisters, TR::CodeGenerator *cg);
@@ -216,10 +215,8 @@ public:
     TR::RegisterDependency *findPreCondition(TR::RealRegister::RegNum rr);
     TR::RegisterDependency *findPostCondition(TR::RealRegister::RegNum rr);
 
-    void assignPreConditionRegisters(TR::Instruction *currentInstruction, TR_RegisterKinds kindsToBeAssigned,
-        TR::CodeGenerator *cg);
-    void assignPostConditionRegisters(TR::Instruction *currentInstruction, TR_RegisterKinds kindsToBeAssigned,
-        TR::CodeGenerator *cg);
+    void assignPreConditionRegisters(TR::Instruction *currentInstruction, TR::CodeGenerator *cg);
+    void assignPostConditionRegisters(TR::Instruction *currentInstruction, TR::CodeGenerator *cg);
 
     void blockPreConditionRegisters();
     void unblockPreConditionRegisters();

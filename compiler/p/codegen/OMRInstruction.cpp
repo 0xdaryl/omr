@@ -122,13 +122,11 @@ TR::PPCConditionalBranchInstruction *OMR::Power::Instruction::getPPCConditionalB
 TR::PPCImmInstruction *OMR::Power::Instruction::getPPCImmInstruction() { return NULL; }
 #endif
 
-void OMR::Power::Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void OMR::Power::Instruction::assignRegisters()
 {
     if (OMR::Power::Instruction::getDependencyConditions()) {
-        OMR::Power::Instruction::getDependencyConditions()->assignPostConditionRegisters(self(), kindToBeAssigned,
-            cg());
-        OMR::Power::Instruction::getDependencyConditions()->assignPreConditionRegisters(getPrev(), kindToBeAssigned,
-            cg());
+        OMR::Power::Instruction::getDependencyConditions()->assignPostConditionRegisters(self(), cg());
+        OMR::Power::Instruction::getDependencyConditions()->assignPreConditionRegisters(getPrev(), cg());
     }
 }
 

@@ -159,7 +159,7 @@ public:
     /*
      * Assign the specified register kind(s) on this instruction to real registers.
      */
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned) { return; }
+    virtual void assignRegisters() { return; }
 
     /*
      * Answers whether this instruction references the given virtual register.

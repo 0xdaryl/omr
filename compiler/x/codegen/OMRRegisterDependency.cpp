@@ -432,22 +432,22 @@ TR::RegisterDependency *OMR::X86::RegisterDependencyConditions::findPostConditio
 }
 
 void OMR::X86::RegisterDependencyConditions::assignPreConditionRegisters(TR::Instruction *currentInstruction,
-    TR_RegisterKinds kindsToBeAssigned, TR::CodeGenerator *cg)
+    TR::CodeGenerator *cg)
 {
     if (_preConditions != NULL) {
         cg->clearRegisterAssignmentFlags();
         cg->setRegisterAssignmentFlag(TR_PreDependencyCoercion);
-        _preConditions->assignRegisters(currentInstruction, kindsToBeAssigned, _numPreConditions, cg);
+        _preConditions->assignRegisters(currentInstruction, _numPreConditions, cg);
     }
 }
 
 void OMR::X86::RegisterDependencyConditions::assignPostConditionRegisters(TR::Instruction *currentInstruction,
-    TR_RegisterKinds kindsToBeAssigned, TR::CodeGenerator *cg)
+    TR::CodeGenerator *cg)
 {
     if (_postConditions != NULL) {
         cg->clearRegisterAssignmentFlags();
         cg->setRegisterAssignmentFlag(TR_PostDependencyCoercion);
-        _postConditions->assignRegisters(currentInstruction, kindsToBeAssigned, _numPostConditions, cg);
+        _postConditions->assignRegisters(currentInstruction, _numPostConditions, cg);
     }
 }
 
@@ -588,8 +588,8 @@ void OMR::X86::RegisterDependencyGroup::unblockRealDependencyRegisters(uint32_t 
     }
 }
 
-void OMR::X86::RegisterDependencyGroup::assignRegisters(TR::Instruction *currentInstruction,
-    TR_RegisterKinds kindsToBeAssigned, uint32_t numberOfRegisters, TR::CodeGenerator *cg)
+void OMR::X86::RegisterDependencyGroup::assignRegisters(TR::Instruction *currentInstruction, uint32_t numberOfRegisters,
+    TR::CodeGenerator *cg)
 {
     TR::Register *virtReg = NULL;
     TR::RealRegister *assignedReg = NULL;
@@ -621,8 +621,7 @@ void OMR::X86::RegisterDependencyGroup::assignRegisters(TR::Instruction *current
         TR::RegisterDependency &regDep = _dependencies[i];
         virtReg = regDep.getRegister();
 
-        if (virtReg && (kindsToBeAssigned & virtReg->getKindAsMask()) && !regDep.isNoReg() && !regDep.isByteReg()
-            && !regDep.isSpilledReg()) {
+        if (virtReg && !regDep.isNoReg() && !regDep.isByteReg() && !regDep.isSpilledReg()) {
             dependencies[numDependencyRegisters++] = self()->getRegisterDependency(i);
         } else if (regDep.isNoReg())
             hasNoRegDeps = true;
@@ -683,7 +682,7 @@ void OMR::X86::RegisterDependencyGroup::assignRegisters(TR::Instruction *current
         firstByteRegAssoc = numDependencyRegisters;
         for (auto i = 0U; i < numberOfRegisters; i++) {
             virtReg = _dependencies[i].getRegister();
-            if (virtReg && (kindsToBeAssigned & virtReg->getKindAsMask()) && _dependencies[i].isByteReg()) {
+            if (virtReg && _dependencies[i].isByteReg()) {
                 dependencies[numDependencyRegisters++] = self()->getRegisterDependency(i);
             }
         }
@@ -695,7 +694,7 @@ void OMR::X86::RegisterDependencyGroup::assignRegisters(TR::Instruction *current
         firstNoRegAssoc = numDependencyRegisters;
         for (auto i = 0U; i < numberOfRegisters; i++) {
             virtReg = _dependencies[i].getRegister();
-            if (virtReg && (kindsToBeAssigned & virtReg->getKindAsMask()) && _dependencies[i].isNoReg()) {
+            if (virtReg && _dependencies[i].isNoReg()) {
                 dependencies[numDependencyRegisters++] = self()->getRegisterDependency(i);
             }
         }
@@ -866,7 +865,7 @@ void OMR::X86::RegisterDependencyGroup::assignRegisters(TR::Instruction *current
         for (auto i = 0U; i < numberOfRegisters; i++) {
             virtReg = _dependencies[i].getRegister();
 
-            if (virtReg && (kindsToBeAssigned & virtReg->getKindAsMask()) && _dependencies[i].isSpilledReg()) {
+            if (virtReg && _dependencies[i].isSpilledReg()) {
                 virtReg->decFutureUseCount();
             }
         }

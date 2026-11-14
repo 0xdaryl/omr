@@ -510,7 +510,7 @@ public:
     bool canBeAffectedByStoreTagStalls() { return true; }
 
     // Local RA/GRA
-    TR_RegisterKinds prepareRegistersForAssignment();
+    void prepareRegistersForAssignment();
 
     // GRA
     //

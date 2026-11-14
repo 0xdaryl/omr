@@ -460,7 +460,7 @@ public:
     // Code Generator Phases
     //
     void generateCode();
-    void doRegisterAssignment(TR_RegisterKinds kindsToAssign);
+    void doRegisterAssignment();
     void doBinaryEncoding();
 
     /**
@@ -1347,6 +1347,10 @@ public:
 
     void clearRegisterAssignmentFlags() { _regAssignFlags.clear(); }
 
+    OMR_FINAL void setRegisterKindsToAssign(TR_RegisterKinds k) { _registerKindsToAssign = k; }
+
+    OMR_FINAL TR_RegisterKinds getRegisterKindsToAssign() { return _registerKindsToAssign; }
+
     // --------------------------------------------------------------------------
     // Spill
     //
@@ -1628,7 +1632,7 @@ public:
     // --------------------------------------------------------------------------
     // Register assignment
     //
-    TR_RegisterKinds prepareRegistersForAssignment();
+    void prepareRegistersForAssignment();
     void addToUnlatchedRegisterList(TR::RealRegister *reg);
     void freeUnlatchedRegisters();
 
@@ -2613,6 +2617,8 @@ protected:
     TR::RegisterIterator *_fpRegisterIterator;
     TR::RegisterIterator *_vmRegisterIterator;
     TR_RegisterAssignmentFlags _regAssignFlags;
+
+    TR_RegisterKinds _registerKindsToAssign; ///< Mask of all register kinds found in the register list before RA
 
     uint32_t _preJitMethodEntrySize;
     uint32_t _jitMethodEntryPaddingSize;

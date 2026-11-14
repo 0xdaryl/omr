@@ -65,8 +65,7 @@ class Register;
 namespace OMR { namespace ARM {
 class OMR_EXTENSIBLE RegisterDependencyGroup : public OMR::RegisterDependencyGroup {
 public:
-    void assignRegisters(TR::Instruction *currentInstruction, TR_RegisterKinds kindToBeAssigned,
-        uint32_t numberOfRegisters, TR::CodeGenerator *cg);
+    void assignRegisters(TR::Instruction *currentInstruction, uint32_t numberOfRegisters, TR::CodeGenerator *cg);
 };
 
 class RegisterDependencyConditions : public OMR::RegisterDependencyConditions {
@@ -122,11 +121,9 @@ public:
 
     void addPostCondition(TR::Register *vr, TR::RealRegister::RegNum rr, uint8_t flag = UsesDependentRegister);
 
-    void assignPreConditionRegisters(TR::Instruction *currentInstruction, TR_RegisterKinds kindToBeAssigned,
-        TR::CodeGenerator *cg);
+    void assignPreConditionRegisters(TR::Instruction *currentInstruction, TR::CodeGenerator *cg);
 
-    void assignPostConditionRegisters(TR::Instruction *currentInstruction, TR_RegisterKinds kindToBeAssigned,
-        TR::CodeGenerator *cg);
+    void assignPostConditionRegisters(TR::Instruction *currentInstruction, TR::CodeGenerator *cg);
 
     TR::Register *searchPreConditionRegister(TR::RealRegister::RegNum rr);
 

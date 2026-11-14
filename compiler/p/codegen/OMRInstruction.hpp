@@ -176,7 +176,7 @@ public:
 
     virtual TR::Register *getMemoryDataRegister();
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
 

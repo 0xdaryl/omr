@@ -155,11 +155,11 @@ TR::ARMImmInstruction *OMR::ARM::Instruction::getARMImmInstruction() { return NU
 
 int32_t OMR::ARM::Instruction::getMachineOpCode() { return getOpCodeValue(); }
 
-void OMR::ARM::Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void OMR::ARM::Instruction::assignRegisters()
 {
     if (getDependencyConditions()) {
-        getDependencyConditions()->assignPostConditionRegisters(self(), kindToBeAssigned, cg());
-        getDependencyConditions()->assignPreConditionRegisters(getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(self(), cg());
+        getDependencyConditions()->assignPreConditionRegisters(getPrev(), cg());
     }
 }
 
@@ -207,11 +207,11 @@ static void removeGhostRegistersFromGCMaps(TR::CodeGenerator *cg, TR::Instructio
     }
 }
 
-void TR::ARMConditionalBranchInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARMConditionalBranchInstruction::assignRegisters()
 {
     if (getDependencyConditions()) {
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
     }
     if (getLabelSymbol()->isStartOfColdInstructionStream()) {
         // Switch to the outlined instruction stream and assign registers.
@@ -222,7 +222,7 @@ void TR::ARMConditionalBranchInstruction::assignRegisters(TR_RegisterKinds kindT
         if (cg()->getDebug())
             cg()->traceRegisterAssignment("\nOOL: Start register assignment in OOL section");
         if (!oi->hasBeenRegisterAssigned())
-            oi->assignRegisters(kindToBeAssigned);
+            oi->assignRegisters();
         if (cg()->getDebug())
             cg()->traceRegisterAssignment("\nOOL: Finished register assignment in OOL section");
 
@@ -275,7 +275,7 @@ TR::ARMImmSymInstruction::ARMImmSymInstruction(TR::Instruction *precedingInstruc
     setConditionCode(cc);
 }
 
-void TR::ARMLabelInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARMLabelInstruction::assignRegisters()
 {
     TR::Compilation *comp = cg()->comp();
     OMR::Logger *log = comp->log();
@@ -285,7 +285,7 @@ void TR::ARMLabelInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
     TR::Register *source1Virtual = getSource1Register();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     // allocate the source register
     TR::RealRegister *assignedSource1Register;
@@ -308,7 +308,7 @@ void TR::ARMLabelInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
     }
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 
     if (target1Virtual)
         setTarget1Register(assignedTarget1Register);
@@ -360,7 +360,7 @@ bool TR::ARMTrg1Src2Instruction::usesRegister(TR::Register *reg)
     return (reg == getSource1Register() || getSource2Operand()->refsRegister(reg));
 }
 
-void TR::ARMTrg1Src2Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARMTrg1Src2Instruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::Register *target1Virtual = getTarget1Register();
@@ -368,7 +368,7 @@ void TR::ARMTrg1Src2Instruction::assignRegisters(TR_RegisterKinds kindToBeAssign
     TR_ARMOperand2 *source2Operand = getSource2Operand();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     // allocate the operand2 first; we always have a source2Operand so no null check is needed
     if (source1Virtual)
@@ -406,7 +406,7 @@ void TR::ARMTrg1Src2Instruction::assignRegisters(TR_RegisterKinds kindToBeAssign
     }
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 
     if (target1Virtual)
         setTarget1Register(assignedTarget1Register);
@@ -434,7 +434,7 @@ bool TR::ARMTrg2Src1Instruction::defsRealRegister(TR::Register *reg)
 
 bool TR::ARMTrg2Src1Instruction::usesRegister(TR::Register *reg) { return (reg == getSource1Register()); }
 
-void TR::ARMTrg2Src1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARMTrg2Src1Instruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::Register *target1Virtual = getTarget1Register();
@@ -442,7 +442,7 @@ void TR::ARMTrg2Src1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssign
     TR::Register *source1Virtual = getSource1Register();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     // allocate source first;
     TR::RealRegister *assignedSource1Register;
@@ -487,7 +487,7 @@ void TR::ARMTrg2Src1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssign
     }
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 
     if (target1Virtual)
         setTarget1Register(assignedTarget1Register);
@@ -519,7 +519,7 @@ bool TR::ARMMulInstruction::usesRegister(TR::Register *reg)
     return (reg == getSource1Register() || reg == getSource2Register());
 }
 
-void TR::ARMMulInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARMMulInstruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::Register *targetLoVirtual = getTargetLoRegister();
@@ -528,7 +528,7 @@ void TR::ARMMulInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
     TR::Register *source2Virtual = getSource2Register();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     // allocate source2
     source1Virtual->block();
@@ -576,7 +576,7 @@ void TR::ARMMulInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
     }
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 
     if (targetHiVirtual)
         setTargetHiRegister(assignedTargetHiRegister);
@@ -591,15 +591,15 @@ bool TR::ARMMemInstruction::refsRegister(TR::Register *reg) { return getMemoryRe
 
 bool TR::ARMMemInstruction::usesRegister(TR::Register *reg) { return getMemoryReference()->refsRegister(reg); }
 
-void TR::ARMMemInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARMMemInstruction::assignRegisters()
 {
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     getMemoryReference()->assignRegisters(this, cg());
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 }
 
 // TR::ARMMemSrc1Instruction:: member functions
@@ -618,14 +618,14 @@ bool TR::ARMMemSrc1Instruction::usesRegister(TR::Register *reg)
     return (getMemoryReference()->refsRegister(reg) || reg == getSourceRegister());
 }
 
-void TR::ARMMemSrc1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARMMemSrc1Instruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::Register *sourceVirtual = getSourceRegister();
     TR::Register *mBaseVirtual = getMemoryReference()->getModBase();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     sourceVirtual->block();
     getMemoryReference()->assignRegisters(this, cg());
@@ -662,7 +662,7 @@ void TR::ARMMemSrc1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigne
     }
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 }
 
 // TR::ARMTrg1Instruction:: member functions
@@ -678,17 +678,17 @@ bool TR::ARMTrg1Instruction::defsRealRegister(TR::Register *reg)
     return (reg == getTargetRegister()->getAssignedRegister());
 }
 
-void TR::ARMTrg1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARMTrg1Instruction::assignRegisters()
 {
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     TR::Machine *machine = cg()->machine();
     TR::Register *targetVirtual = getTargetRegister();
     setTargetRegister(machine->assignSingleRegister(targetVirtual, this));
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 }
 
 // TR::ARMTrg1MemInstruction:: member functions
@@ -700,13 +700,13 @@ bool TR::ARMTrg1MemInstruction::refsRegister(TR::Register *reg)
 
 bool TR::ARMTrg1MemInstruction::usesRegister(TR::Register *reg) { return getMemoryReference()->refsRegister(reg); }
 
-void TR::ARMTrg1MemInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARMTrg1MemInstruction::assignRegisters()
 {
     TR::Register *targetVirtual = getTargetRegister();
     TR::Register *mBaseVirtual = getMemoryReference()->getModBase();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     getMemoryReference()->blockRegisters();
     setTargetRegister(cg()->machine()->assignSingleRegister(targetVirtual, this));
@@ -723,7 +723,7 @@ void TR::ARMTrg1MemInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigne
     }
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 }
 
 // TR::ARMTrg1MemSrc1Instruction:: member functions
@@ -737,14 +737,14 @@ bool TR::ARMTrg1MemSrc1Instruction::usesRegister(TR::Register *reg)
     return (getMemoryReference()->refsRegister(reg) || reg == getSourceRegister());
 }
 
-void TR::ARMTrg1MemSrc1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARMTrg1MemSrc1Instruction::assignRegisters()
 {
     TR::Register *targetVirtual = getTargetRegister();
     TR::Register *mBaseVirtual = getMemoryReference()->getModBase();
     TR::Register *sourceVirtual = getSourceRegister();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     getMemoryReference()->blockRegisters();
     targetVirtual->block();
@@ -771,7 +771,7 @@ void TR::ARMTrg1MemSrc1Instruction::assignRegisters(TR_RegisterKinds kindToBeAss
     }
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 }
 
 // TR::ARMControlFlowInstruction:: member functions
@@ -833,7 +833,7 @@ static TR::Instruction *expandBlongLessThan(TR::Node *node, TR::CodeGenerator *c
     return cursor;
 }
 
-void TR::ARMControlFlowInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARMControlFlowInstruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::Node *currentNode = getNode();
@@ -841,7 +841,7 @@ void TR::ARMControlFlowInstruction::assignRegisters(TR_RegisterKinds kindToBeAss
     int i;
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     for (i = 0; i < getNumSources(); i++)
         getSourceRegister(i)->block();
@@ -1088,7 +1088,7 @@ void TR::ARMControlFlowInstruction::assignRegisters(TR_RegisterKinds kindToBeAss
             TR_ASSERT(0, "missing evaluate");
     }
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 }
 
 bool TR::ARMMultipleMoveInstruction::refsRegister(TR::Register *reg) { return (reg == getMemoryBaseRegister()); }
@@ -1102,10 +1102,10 @@ bool TR::ARMMultipleMoveInstruction::defsRealRegister(TR::Register *reg)
 
 bool TR::ARMMultipleMoveInstruction::usesRegister(TR::Register *reg) { return (reg == getMemoryBaseRegister()); }
 
-void TR::ARMMultipleMoveInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ARMMultipleMoveInstruction::assignRegisters()
 {
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     TR::Machine *machine = cg()->machine();
     TR::Register *targetVirtual = getMemoryBaseRegister();
@@ -1113,5 +1113,5 @@ void TR::ARMMultipleMoveInstruction::assignRegisters(TR_RegisterKinds kindToBeAs
     setMemoryBaseRegister(assignedRegister);
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 }

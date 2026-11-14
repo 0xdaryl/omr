@@ -239,6 +239,7 @@ OMR::CodeGenerator::CodeGenerator(TR::Compilation *comp)
     , _relocationList(getTypedAllocator<TR::Relocation *>(comp->allocator()))
     , _externalRelocationList(getTypedAllocator<TR::Relocation *>(comp->allocator()))
     , _staticRelocationList(comp->allocator())
+    , _registerKindsToAssign(TR_NoKind_Mask)
     , _preJitMethodEntrySize(0)
     , _jitMethodEntryPaddingSize(0)
     , _lastInstructionBeforeCurrentEvaluationTreeTop(NULL)
@@ -873,7 +874,7 @@ void OMR::CodeGenerator::doInstructionSelection()
     self()->endInstructionSelection();
 }
 
-void OMR::CodeGenerator::doRegisterAssignment(TR_RegisterKinds kindsToAssign)
+void OMR::CodeGenerator::doRegisterAssignment()
 {
     TR::Instruction *prevInstr = NULL;
     TR::Instruction *currInstr = getAppendInstruction();
@@ -889,7 +890,7 @@ void OMR::CodeGenerator::doRegisterAssignment(TR_RegisterKinds kindsToAssign)
     }
 
     if (getDebug()) {
-        getDebug()->startTracingRegisterAssignment(comp()->log());
+        getDebug()->startTracingRegisterAssignment(comp()->log(), TR_RegisterKinds(TR_GPR_Mask | TR_FPR_Mask));
     }
 
     while (currInstr) {
@@ -902,7 +903,7 @@ void OMR::CodeGenerator::doRegisterAssignment(TR_RegisterKinds kindsToAssign)
         }
 
         // Main register assignment procedure
-        currInstr->assignRegisters(TR_GPR);
+        currInstr->assignRegisters();
 
         if (currInstr->isLabel()) {
             if (currInstr->getLabelSymbol() != NULL) {

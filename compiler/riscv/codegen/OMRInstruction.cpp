@@ -98,12 +98,12 @@ bool OMR::RV::Instruction::dependencyRefsRegister(TR::Register *reg)
     return cond && cond->refsRegister(reg);
 }
 
-void OMR::RV::Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void OMR::RV::Instruction::assignRegisters()
 {
     TR::RegisterDependencyConditions *cond = OMR::RV::Instruction::getDependencyConditions();
     if (cond) {
-        cond->assignPostConditionRegisters(self(), kindToBeAssigned, cg());
-        cond->assignPreConditionRegisters(getPrev(), kindToBeAssigned, cg());
+        cond->assignPostConditionRegisters(self(), cg());
+        cond->assignPreConditionRegisters(getPrev(), cg());
     }
 }
 

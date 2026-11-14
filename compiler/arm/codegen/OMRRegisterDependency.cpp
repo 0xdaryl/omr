@@ -290,8 +290,8 @@ void OMR::ARM::RegisterDependencyConditions::incRegisterTotalUseCounts(TR::CodeG
     }
 }
 
-void OMR::ARM::RegisterDependencyGroup::assignRegisters(TR::Instruction *currentInstruction,
-    TR_RegisterKinds kindToBeAssigned, uint32_t numberOfRegisters, TR::CodeGenerator *cg)
+void OMR::ARM::RegisterDependencyGroup::assignRegisters(TR::Instruction *currentInstruction, uint32_t numberOfRegisters,
+    TR::CodeGenerator *cg)
 {
     TR::Compilation *comp = cg->comp();
     TR::Machine *machine = cg->machine();
@@ -596,18 +596,18 @@ void OMR::ARM::RegisterDependencyConditions::addPostCondition(TR::Register *vr, 
 }
 
 void OMR::ARM::RegisterDependencyConditions::assignPreConditionRegisters(TR::Instruction *currentInstruction,
-    TR_RegisterKinds kindToBeAssigned, TR::CodeGenerator *cg)
+    TR::CodeGenerator *cg)
 {
     if (_preConditions != NULL) {
-        _preConditions->assignRegisters(currentInstruction, kindToBeAssigned, _addCursorForPre, cg);
+        _preConditions->assignRegisters(currentInstruction, _addCursorForPre, cg);
     }
 }
 
 void OMR::ARM::RegisterDependencyConditions::assignPostConditionRegisters(TR::Instruction *currentInstruction,
-    TR_RegisterKinds kindToBeAssigned, TR::CodeGenerator *cg)
+    TR::CodeGenerator *cg)
 {
     if (_postConditions != NULL) {
-        _postConditions->assignRegisters(currentInstruction, kindToBeAssigned, _addCursorForPost, cg);
+        _postConditions->assignRegisters(currentInstruction, _addCursorForPost, cg);
     }
 }
 

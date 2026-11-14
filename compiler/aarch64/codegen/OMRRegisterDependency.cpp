@@ -154,22 +154,22 @@ void OMR::ARM64::RegisterDependencyConditions::addPostCondition(TR::Register *vr
 }
 
 void OMR::ARM64::RegisterDependencyConditions::assignPreConditionRegisters(TR::Instruction *currentInstruction,
-    TR_RegisterKinds kindToBeAssigned, TR::CodeGenerator *cg)
+    TR::CodeGenerator *cg)
 {
     if (_preConditions != NULL) {
         cg->clearRegisterAssignmentFlags();
         cg->setRegisterAssignmentFlag(TR_PreDependencyCoercion);
-        _preConditions->assignRegisters(currentInstruction, kindToBeAssigned, _addCursorForPre, cg);
+        _preConditions->assignRegisters(currentInstruction, _addCursorForPre, cg);
     }
 }
 
 void OMR::ARM64::RegisterDependencyConditions::assignPostConditionRegisters(TR::Instruction *currentInstruction,
-    TR_RegisterKinds kindToBeAssigned, TR::CodeGenerator *cg)
+    TR::CodeGenerator *cg)
 {
     if (_postConditions != NULL) {
         cg->clearRegisterAssignmentFlags();
         cg->setRegisterAssignmentFlag(TR_PostDependencyCoercion);
-        _postConditions->assignRegisters(currentInstruction, kindToBeAssigned, _addCursorForPost, cg);
+        _postConditions->assignRegisters(currentInstruction, _addCursorForPost, cg);
     }
 }
 
@@ -389,7 +389,7 @@ static bool killsVectorRegs(TR::RegisterDependency *dep)
 }
 
 void OMR::ARM64::RegisterDependencyGroup::assignRegisters(TR::Instruction *currentInstruction,
-    TR_RegisterKinds kindToBeAssigned, uint32_t numberOfRegisters, TR::CodeGenerator *cg)
+    uint32_t numberOfRegisters, TR::CodeGenerator *cg)
 {
     TR::Compilation *comp = cg->comp();
     OMR::Logger *log = comp->log();

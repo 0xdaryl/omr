@@ -171,9 +171,8 @@ public:
 
     /**
      * @brief Assigns registers
-     * @param[in] kindToBeAssigned : register kind
      */
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     /**
      * @brief Answers whether this instruction references the given virtual register

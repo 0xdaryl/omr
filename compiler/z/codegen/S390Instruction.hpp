@@ -255,7 +255,7 @@ public:
     virtual uint8_t *generateBinaryEncoding();
     virtual int32_t estimateBinaryLength(int32_t currentEstimate);
 
-    void assignRegistersAndDependencies(TR_RegisterKinds kindToBeAssigned);
+    void assignRegistersAndDependencies();
 
     TR::InstOpCode::S390BranchCondition getBranchCondition() { return _branchCondition; }
 
@@ -469,7 +469,7 @@ public:
 
     virtual uint8_t *generateBinaryEncoding();
     virtual int32_t estimateBinaryLength(int32_t currentEstimate);
-    void assignRegistersAndDependencies(TR_RegisterKinds kindToBeAssigned);
+    void assignRegistersAndDependencies();
 
     uint16_t getAlignment() { return _alignment; }
 
@@ -611,7 +611,7 @@ public:
      */
     int32_t getDelta() { return _delta; }
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual uint8_t *generateBinaryEncoding();
 };
@@ -3598,7 +3598,7 @@ public:
 
     uint16_t setSourceImmediate(uint16_t si) { return _sourceImmediate = si; }
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual uint8_t *generateBinaryEncoding();
     virtual int32_t estimateBinaryLength(int32_t currentEstimate);

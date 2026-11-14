@@ -288,7 +288,7 @@ public:
 
     TR::LabelSymbol *setLabelSymbol(TR::LabelSymbol *sym) { return (_symbol = sym); }
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual uint8_t *generateBinaryEncoding();
 
@@ -359,7 +359,7 @@ public:
 
     virtual TR::ARMConditionalBranchInstruction *getARMConditionalBranchInstruction();
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
     virtual bool defsRegister(TR::Register *reg);
@@ -614,7 +614,7 @@ public:
 
     virtual uint8_t *generateBinaryEncoding();
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
     virtual bool defsRegister(TR::Register *reg);
@@ -802,7 +802,7 @@ public:
     bool usesRegister(TR::Register *reg);
 
     bool defsRealRegister(TR::Register *reg);
-    void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    void assignRegisters();
 };
 
 #if (defined(__VFP_FP__) && !defined(__SOFTFP__))
@@ -866,7 +866,7 @@ public:
 
     virtual uint8_t *generateBinaryEncoding();
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
     virtual bool defsRegister(TR::Register *reg);
@@ -1015,7 +1015,7 @@ public:
 
     virtual uint8_t *generateBinaryEncoding();
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
     virtual bool defsRegister(TR::Register *reg);
@@ -1070,7 +1070,7 @@ public:
 
     virtual int32_t estimateBinaryLength(int32_t currentEstimate);
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
 
@@ -1101,7 +1101,7 @@ public:
 
     void insertSourceRegister(uint32_t *instruction) { insertTargetRegister(instruction); }
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
     virtual bool refsRegister(TR::Register *reg);
     virtual bool defsRegister(TR::Register *reg);
     virtual bool usesRegister(TR::Register *reg);
@@ -1127,7 +1127,7 @@ public:
 
     virtual Kind getKind() { return IsTrg1Mem; }
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
 
@@ -1160,7 +1160,7 @@ public:
 
     TR::Register *setSourceRegister(TR::Register *sreg1) { return (_source1Register = sreg1); }
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
 
@@ -1266,7 +1266,7 @@ public:
 
     virtual uint8_t *generateBinaryEncoding();
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
     virtual bool defsRegister(TR::Register *reg);
@@ -1379,7 +1379,7 @@ public:
 
     virtual uint8_t *generateBinaryEncoding();
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     virtual bool refsRegister(TR::Register *reg);
     virtual bool defsRegister(TR::Register *reg);

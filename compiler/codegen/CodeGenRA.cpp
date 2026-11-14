@@ -307,7 +307,7 @@ int32_t OMR::CodeGenerator::estimateRegisterPressure(TR::Block *block, vcount_t 
 // Set the future use count on all registers, and keep track of what kind of registers
 // need to be assigned.
 //
-TR_RegisterKinds OMR::CodeGenerator::prepareRegistersForAssignment()
+void OMR::CodeGenerator::prepareRegistersForAssignment()
 {
     TR_Array<TR::Register *> &regArray = self()->getRegisterArray();
     TR::Register *registerCursor;
@@ -323,7 +323,7 @@ TR_RegisterKinds OMR::CodeGenerator::prepareRegistersForAssignment()
             foundKindsMask |= km;
     }
 
-    return TR_RegisterKinds(foundKindsMask);
+    setRegisterKindsToAssign(TR_RegisterKinds(foundKindsMask));
 }
 
 TR_BackingStore *OMR::CodeGenerator::allocateInternalPointerSpill(TR::AutomaticSymbol *pinningArrayPointer)

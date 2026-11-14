@@ -687,8 +687,7 @@ public:
 
     virtual TR::Node *verifyFinalNodeReferenceCounts(TR::ResolvedMethodSymbol *s);
 
-    virtual void startTracingRegisterAssignment(OMR::Logger *log,
-        TR_RegisterKinds kindsToAssign = TR_RegisterKinds(TR_GPR_Mask | TR_FPR_Mask));
+    virtual void startTracingRegisterAssignment(OMR::Logger *log, TR_RegisterKinds kindsToAssign);
     virtual void stopTracingRegisterAssignment(OMR::Logger *log);
     virtual void pauseTracingRegisterAssignment();
     virtual void resumeTracingRegisterAssignment();

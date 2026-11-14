@@ -124,7 +124,7 @@ public:
         return (_conditions = cond);
     }
 
-    virtual void assignRegisters(TR_RegisterKinds kindsToBeAssigned);
+    virtual void assignRegisters();
     virtual bool refsRegister(TR::Register *reg);
     virtual bool defsRegister(TR::Register *reg);
     virtual bool usesRegister(TR::Register *reg);

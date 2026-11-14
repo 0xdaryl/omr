@@ -481,7 +481,7 @@ public:
 
     static void initializeX86TargetProcessorInfo(bool force = false) { getX86ProcessorInfo().initialize(force); }
 
-    void doRegisterAssignment(TR_RegisterKinds kindsToAssign);
+    void doRegisterAssignment();
     void doBinaryEncoding();
 
     /*
@@ -494,8 +494,7 @@ public:
      */
     void addItemsToRSSReport(uint8_t *coldCode);
 
-    void doBackwardsRegisterAssignment(TR_RegisterKinds kindsToAssign, TR::Instruction *startInstruction,
-        TR::Instruction *appendInstruction = NULL);
+    void doBackwardsRegisterAssignment(TR::Instruction *startInstruction, TR::Instruction *appendInstruction = NULL);
 
     bool hasComplexAddressingMode() { return true; }
 
@@ -527,8 +526,7 @@ public:
         return 0;
     }
 
-    void performNonLinearRegisterAssignmentAtBranch(TR::X86LabelInstruction *branchInstruction,
-        TR_RegisterKinds kindsToBeAssigned);
+    void performNonLinearRegisterAssignmentAtBranch(TR::X86LabelInstruction *branchInstruction);
     void prepareForNonLinearRegisterAssignmentAtMerge(TR::X86LabelInstruction *mergeInstruction);
 
     void processClobberingInstructions(TR::ClobberingInstruction *clobInstructionCursor,

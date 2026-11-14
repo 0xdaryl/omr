@@ -1440,8 +1440,7 @@ TR::Instruction *OMR::X86::CodeGenerator::findBetterSpillPlacement(TR::Register 
     return placement;
 }
 
-void OMR::X86::CodeGenerator::performNonLinearRegisterAssignmentAtBranch(TR::X86LabelInstruction *branchInstruction,
-    TR_RegisterKinds kindsToBeAssigned)
+void OMR::X86::CodeGenerator::performNonLinearRegisterAssignmentAtBranch(TR::X86LabelInstruction *branchInstruction)
 {
     TR::Compilation *comp = self()->comp();
     TR::Machine *xm = machine();
@@ -1499,7 +1498,7 @@ void OMR::X86::CodeGenerator::performNonLinearRegisterAssignmentAtBranch(TR::X86
     // Do the register assignment.
     //
     TR_ASSERT(!oi->hasBeenRegisterAssigned(), "outlined instructions should not have been register assigned already");
-    oi->assignRegistersOnOutlinedPath(kindsToBeAssigned, Inst_VFPSave(branchInstruction->getPrev(), self()));
+    oi->assignRegistersOnOutlinedPath(Inst_VFPSave(branchInstruction->getPrev(), self()));
 
     // Restore the register use counts on the registers used in the mainline path
     // to accurately reflect their state.
@@ -1651,8 +1650,8 @@ TR::Instruction *OMR::X86::CodeGenerator::generateInterpreterEntryInstruction(TR
     return interpreterEntryInstruction;
 }
 
-void OMR::X86::CodeGenerator::doBackwardsRegisterAssignment(TR_RegisterKinds kindsToAssign,
-    TR::Instruction *instructionCursor, TR::Instruction *appendInstruction)
+void OMR::X86::CodeGenerator::doBackwardsRegisterAssignment(TR::Instruction *instructionCursor,
+    TR::Instruction *appendInstruction)
 {
     TR::Compilation *comp = self()->comp();
     TR::Instruction *prevInstruction;
@@ -1671,7 +1670,7 @@ void OMR::X86::CodeGenerator::doBackwardsRegisterAssignment(TR_RegisterKinds kin
     }
 
     if (getDebug())
-        getDebug()->startTracingRegisterAssignment(comp->log(), kindsToAssign);
+        getDebug()->startTracingRegisterAssignment(comp->log(), getRegisterKindsToAssign());
 
     while (instructionCursor && instructionCursor != appendInstruction) {
         TR::Instruction *inst = instructionCursor;
@@ -1685,7 +1684,7 @@ void OMR::X86::CodeGenerator::doBackwardsRegisterAssignment(TR_RegisterKinds kin
         self()->tracePreRAInstruction(instructionCursor);
 
         prevInstruction = instructionCursor->getPrev();
-        instructionCursor->assignRegisters(kindsToAssign);
+        instructionCursor->assignRegisters();
         // code to increment or decrement counter when a internal control flow end or start label is hit
         TR::LabelSymbol *label;
         if (((TR::X86LabelInstruction *)instructionCursor)->getOpCodeValue() == OP::label
@@ -1724,14 +1723,11 @@ void OMR::X86::CodeGenerator::doBackwardsRegisterAssignment(TR_RegisterKinds kin
         getDebug()->stopTracingRegisterAssignment(comp->log());
 }
 
-void OMR::X86::CodeGenerator::doRegisterAssignment(TR_RegisterKinds kindsToAssign)
+void OMR::X86::CodeGenerator::doRegisterAssignment()
 {
     TR::Compilation *comp = self()->comp();
 
 #if defined(DEBUG)
-    TR::Instruction *origPrevInstruction;
-    bool dumpPreFP = (debug("dumpFPRA") || debug("dumpFPRA0"));
-    bool dumpPostFP = (debug("dumpFPRA") || debug("dumpFPRA1"));
     bool dumpPreGP = (debug("dumpGPRA") || debug("dumpGPRA0"));
     bool dumpPostGP = (debug("dumpGPRA") || debug("dumpGPRA1"));
 #endif
@@ -1745,14 +1741,12 @@ void OMR::X86::CodeGenerator::doRegisterAssignment(TR_RegisterKinds kindsToAssig
 
 #if defined(DEBUG)
     if (dumpPreGP || dumpPostGP)
-        diagnostic("\n\nGP Register Assignment (backward pass):\n");
+        diagnostic("\n\nRegister Assignment (backward pass):\n");
 #endif
 
-    LexicalTimer pt2("GP register assignment", comp->phaseTimer());
-    // Assign GPRs and XMMRs in a backward pass
-    //
-    kindsToAssign = TR_RegisterKinds(kindsToAssign & (TR_GPR_Mask | TR_VMR_Mask | TR_FPR_Mask | TR_VRF_Mask));
-    if (kindsToAssign) {
+    LexicalTimer pt2("Register assignment", comp->phaseTimer());
+
+    if (getRegisterKindsToAssign()) {
         self()->getVMThreadRegister()->setFutureUseCount(self()->getVMThreadRegister()->getTotalUseCount());
         self()->getFrameRegister()->setFutureUseCount(self()->getFrameRegister()->getTotalUseCount());
 
@@ -1762,7 +1756,7 @@ void OMR::X86::CodeGenerator::doRegisterAssignment(TR_RegisterKinds kindsToAssig
         if (self()->enableRegisterAssociations())
             machine()->setGPRWeightsFromAssociations();
 
-        self()->doBackwardsRegisterAssignment(kindsToAssign, getAppendInstruction());
+        self()->doBackwardsRegisterAssignment(getAppendInstruction());
     }
 
     if (TR::Options::getCmdLineOptions()->getOption(TR_MoveOOLInstructionsToWarmCode))

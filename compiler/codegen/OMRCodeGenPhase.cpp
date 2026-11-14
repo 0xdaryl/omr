@@ -349,11 +349,11 @@ void OMR::CodeGenPhase::performRegisterAssigningPhase(TR::CodeGenerator *cg, TR:
         TR::LexicalMemProfiler mp("RA", comp->phaseMemProfiler());
         LexicalTimer pt("RA", comp->phaseTimer());
 
-        TR_RegisterKinds kindsToAssign = cg->prepareRegistersForAssignment();
+        cg->prepareRegistersForAssignment();
 
         cg->jettisonAllSpills(); // Spill temps used before now may lead to conflicts if also used by register
                                  // assignment
-        cg->doRegisterAssignment(kindsToAssign);
+        cg->doRegisterAssignment();
 
         if (comp->compilationShouldBeInterrupted(AFTER_REGISTER_ASSIGNMENT_CONTEXT)) {
             comp->failCompilation<TR::CompilationInterrupted>("interrupted after RA");

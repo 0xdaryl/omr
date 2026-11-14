@@ -192,7 +192,7 @@ TR::Node *TR_OutOfLineCodeSection::createOutOfLineCallNode(TR::Node *callNode, T
     return newCallNode;
 }
 
-void TR_OutOfLineCodeSection::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
+void TR_OutOfLineCodeSection::assignRegisters()
 {
     TR::Compilation *comp = _cg->comp();
     if (hasBeenRegisterAssigned())
@@ -222,7 +222,7 @@ void TR_OutOfLineCodeSection::assignRegisters(TR_RegisterKinds kindsToBeAssigned
 
     // Register assign the helper dispatch instructions.
     swapInstructionListsWithCompilation();
-    _cg->doRegisterAssignment(kindsToBeAssigned);
+    _cg->doRegisterAssignment();
 
     TR::list<TR::Register *> *firstTimeLiveOOLRegisterList = _cg->getFirstTimeLiveOOLRegisterList();
     TR::list<TR::Register *> *spilledRegisterList = _cg->getSpilledRegisterList();

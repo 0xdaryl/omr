@@ -89,8 +89,7 @@ public:
 
     uint32_t genBitMapOfAssignableGPRs(TR::CodeGenerator *cg, uint32_t numberOfRegisters);
 
-    void assignRegisters(TR::Instruction *currentInstruction, TR_RegisterKinds kindToBeAssigned,
-        uint32_t numberOfRegisters, TR::CodeGenerator *cg);
+    void assignRegisters(TR::Instruction *currentInstruction, uint32_t numberOfRegisters, TR::CodeGenerator *cg);
 
     int8_t getNumUses() { return _numUses; }
 
@@ -226,11 +225,9 @@ public:
 
     void addPostCondition(TR::Register *vr, TR::RealRegister::RegDep rr, uint8_t flag = ReferencesDependentRegister);
 
-    void assignPreConditionRegisters(TR::Instruction *currentInstruction, TR_RegisterKinds kindToBeAssigned,
-        TR::CodeGenerator *cg);
+    void assignPreConditionRegisters(TR::Instruction *currentInstruction, TR::CodeGenerator *cg);
 
-    void assignPostConditionRegisters(TR::Instruction *currentInstruction, TR_RegisterKinds kindToBeAssigned,
-        TR::CodeGenerator *cg);
+    void assignPostConditionRegisters(TR::Instruction *currentInstruction, TR::CodeGenerator *cg);
 
     TR::Register *searchPreConditionRegister(TR::RealRegister::RegNum rr, uint8_t flag = RefsAndDefsDependentRegister);
 

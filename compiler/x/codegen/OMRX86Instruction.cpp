@@ -187,8 +187,7 @@ TR::Snippet *TR::X86LabelInstruction::getSnippetForGC()
     return getLabelSymbol() ? getLabelSymbol()->getSnippet() : NULL;
 }
 
-void TR::X86LabelInstruction::assignOutlinedInstructions(TR_RegisterKinds kindsToBeAssigned,
-    TR::X86LabelInstruction *labelInstruction)
+void TR::X86LabelInstruction::assignOutlinedInstructions(TR::X86LabelInstruction *labelInstruction)
 {
     // Switch to the outlined instruction stream and assign registers.
     //
@@ -197,7 +196,7 @@ void TR::X86LabelInstruction::assignOutlinedInstructions(TR_RegisterKinds kindsT
         labelInstruction->getLabelSymbol());
 
     if (!oi->hasBeenRegisterAssigned())
-        oi->assignRegisters(kindsToBeAssigned, Inst_VFPSave(getPrev(), cg()));
+        oi->assignRegisters(Inst_VFPSave(getPrev(), cg()));
 }
 
 // Take the now-assigned register dependencies from this instruction and replicate
@@ -229,113 +228,111 @@ void TR::X86LabelInstruction::addPostDepsToOutlinedInstructionsBranch()
     }
 }
 
-void TR::X86LabelInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
+void TR::X86LabelInstruction::assignRegisters()
 {
     TR::Compilation *comp = cg()->comp();
 
-    if (kindsToBeAssigned & TR_GPR_Mask) {
-        if (getDependencyConditions()) {
-            // ----------------------
-            // Assign post conditions
-            // ----------------------
-            //
-            getDependencyConditions()->assignPostConditionRegisters(this, kindsToBeAssigned, cg());
+    if (getDependencyConditions()) {
+        // ----------------------
+        // Assign post conditions
+        // ----------------------
+        //
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
-            if (getOpCodeValue() == OP::label && getLabelSymbol()->isInternalControlFlowMerge()) {
-                // This is the merge label of a non-linear internal control flow region.
-                // Record the register assigner state before continuing on the main path.
-                //
-                cg()->prepareForNonLinearRegisterAssignmentAtMerge(this);
-            } else if (getOpCodeValue() != OP::label && getLabelSymbol()->isStartOfColdInstructionStream()) {
-                if (getLabelSymbol()->isNonLinear() && cg()->getUseNonLinearRegisterAssigner()) {
-                    // This is a branch to an outlined instruction sequence.  Now perform
-                    // register assignment over it.
-                    //
-                    cg()->performNonLinearRegisterAssignmentAtBranch(this, kindsToBeAssigned);
-                } else {
-                    // Classic out-of-line instruction register assignment
-                    //
-                    assignOutlinedInstructions(kindsToBeAssigned, this);
-                }
-            } else if (_outlinedInstructionBranch) {
-                // OBSOLETE???
-                addPostDepsToOutlinedInstructionsBranch();
-                assignOutlinedInstructions(kindsToBeAssigned, _outlinedInstructionBranch);
-            }
-
-            // ---------------------
-            // Assign pre conditions
-            // ---------------------
+        if (getOpCodeValue() == OP::label && getLabelSymbol()->isInternalControlFlowMerge()) {
+            // This is the merge label of a non-linear internal control flow region.
+            // Record the register assigner state before continuing on the main path.
             //
-            getDependencyConditions()->assignPreConditionRegisters(this, kindsToBeAssigned, cg());
+            cg()->prepareForNonLinearRegisterAssignmentAtMerge(this);
         } else if (getOpCodeValue() != OP::label && getLabelSymbol()->isStartOfColdInstructionStream()) {
             if (getLabelSymbol()->isNonLinear() && cg()->getUseNonLinearRegisterAssigner()) {
                 // This is a branch to an outlined instruction sequence.  Now perform
                 // register assignment over it.
                 //
-                cg()->performNonLinearRegisterAssignmentAtBranch(this, kindsToBeAssigned);
+                cg()->performNonLinearRegisterAssignmentAtBranch(this);
             } else {
                 // Classic out-of-line instruction register assignment
                 //
-                assignOutlinedInstructions(kindsToBeAssigned, this);
+                assignOutlinedInstructions(this);
             }
-        } else if (getOpCodeValue() == OP::label && getLabelSymbol()->isInternalControlFlowMerge()) {
-            // This is the merge label of a non-linear internal control flow region.
-            // Record the register assigner state before continuing on the main path.
+        } else if (_outlinedInstructionBranch) {
+            // OBSOLETE???
+            addPostDepsToOutlinedInstructionsBranch();
+            assignOutlinedInstructions(_outlinedInstructionBranch);
+        }
+
+        // ---------------------
+        // Assign pre conditions
+        // ---------------------
+        //
+        getDependencyConditions()->assignPreConditionRegisters(this, cg());
+    } else if (getOpCodeValue() != OP::label && getLabelSymbol()->isStartOfColdInstructionStream()) {
+        if (getLabelSymbol()->isNonLinear() && cg()->getUseNonLinearRegisterAssigner()) {
+            // This is a branch to an outlined instruction sequence.  Now perform
+            // register assignment over it.
             //
-            cg()->prepareForNonLinearRegisterAssignmentAtMerge(this);
-        } else if (getLabelSymbol()) {
+            cg()->performNonLinearRegisterAssignmentAtBranch(this);
+        } else {
+            // Classic out-of-line instruction register assignment
+            //
+            assignOutlinedInstructions(this);
+        }
+    } else if (getOpCodeValue() == OP::label && getLabelSymbol()->isInternalControlFlowMerge()) {
+        // This is the merge label of a non-linear internal control flow region.
+        // Record the register assigner state before continuing on the main path.
+        //
+        cg()->prepareForNonLinearRegisterAssignmentAtMerge(this);
+    } else if (getLabelSymbol()) {
 #ifdef J9_PROJECT_SPECIFIC
-            TR::Snippet *snippet = getLabelSymbol()->getSnippet();
-            TR::X86GuardedDevirtualSnippet *devirtSnippet;
+        TR::Snippet *snippet = getLabelSymbol()->getSnippet();
+        TR::X86GuardedDevirtualSnippet *devirtSnippet;
 
-            // If this is a GuardedDevirtualSnippet, then must find out what real register
-            // contains the class object reference.  This must be used by the snippet to generate
-            // the full virtual call sequence.
-            //
-            if (snippet && (devirtSnippet = snippet->getGuardedDevirtualSnippet())) {
-                TR::Register *classObjectRegister = devirtSnippet->getClassObjectRegister();
-                if (classObjectRegister != NULL && !classObjectRegister->getRealRegister()) {
-                    TR::RealRegister *assignedClassObjectRegister
-                        = toRealRegister(classObjectRegister->getAssignedRealRegister());
-                    if (assignedClassObjectRegister == NULL
-                        && classObjectRegister->getTotalUseCount() == classObjectRegister->getFutureUseCount()) {
-                        TR::Machine *machine = cg()->machine();
+        // If this is a GuardedDevirtualSnippet, then must find out what real register
+        // contains the class object reference.  This must be used by the snippet to generate
+        // the full virtual call sequence.
+        //
+        if (snippet && (devirtSnippet = snippet->getGuardedDevirtualSnippet())) {
+            TR::Register *classObjectRegister = devirtSnippet->getClassObjectRegister();
+            if (classObjectRegister != NULL && !classObjectRegister->getRealRegister()) {
+                TR::RealRegister *assignedClassObjectRegister
+                    = toRealRegister(classObjectRegister->getAssignedRealRegister());
+                if (assignedClassObjectRegister == NULL
+                    && classObjectRegister->getTotalUseCount() == classObjectRegister->getFutureUseCount()) {
+                    TR::Machine *machine = cg()->machine();
 
-                        cg()->clearRegisterAssignmentFlags();
-                        cg()->setRegisterAssignmentFlag(TR_NormalAssignment);
+                    cg()->clearRegisterAssignmentFlags();
+                    cg()->setRegisterAssignmentFlag(TR_NormalAssignment);
 
-                        if ((assignedClassObjectRegister
-                                = machine->findBestFreeGPRegister(this, classObjectRegister, TR_WordReg))
-                            != NULL) {
-                            machine->coerceGPRegisterAssignment(this, classObjectRegister,
-                                assignedClassObjectRegister->getRegisterNumber());
+                    if ((assignedClassObjectRegister
+                            = machine->findBestFreeGPRegister(this, classObjectRegister, TR_WordReg))
+                        != NULL) {
+                        machine->coerceGPRegisterAssignment(this, classObjectRegister,
+                            assignedClassObjectRegister->getRegisterNumber());
 
-                            // No use of this register here in the original stream.  So, need to
-                            // bump its total use count without bumping its future use count
-                            // so that it doesn't look like the first time a register is seen.  That is
-                            // make it fail the getTotalUseCount() == getFutureUseCount() test used
-                            // to detect the first reference to a register in the assignment direction
-                            //
-                            classObjectRegister->incTotalUseCount();
-                        }
-                    }
-                    if (assignedClassObjectRegister) {
-                        devirtSnippet->setClassObjectRegister(assignedClassObjectRegister);
+                        // No use of this register here in the original stream.  So, need to
+                        // bump its total use count without bumping its future use count
+                        // so that it doesn't look like the first time a register is seen.  That is
+                        // make it fail the getTotalUseCount() == getFutureUseCount() test used
+                        // to detect the first reference to a register in the assignment direction
+                        //
+                        classObjectRegister->incTotalUseCount();
                     }
                 }
+                if (assignedClassObjectRegister) {
+                    devirtSnippet->setClassObjectRegister(assignedClassObjectRegister);
+                }
             }
+        }
 #endif
-        }
+    }
 
-        // Save better spill placement information at conditional branch
-        // instructions, and enable or disable better spill placement when
-        // entering or leaving a region of internal control flow.
-        //
-        if (getOpCode().isConditionalBranchOp() && cg()->internalControlFlowNestingDepth() == 0) {
-            if (cg()->enableBetterSpillPlacements())
-                cg()->saveBetterSpillPlacements(this);
-        }
+    // Save better spill placement information at conditional branch
+    // instructions, and enable or disable better spill placement when
+    // entering or leaving a region of internal control flow.
+    //
+    if (getOpCode().isConditionalBranchOp() && cg()->internalControlFlowNestingDepth() == 0) {
+        if (cg()->enableBetterSpillPlacements())
+            cg()->saveBetterSpillPlacements(this);
     }
 }
 
@@ -554,38 +551,34 @@ bool TR::X86RegInstruction::usesRegister(TR::Register *reg)
     return false;
 }
 
-void TR::X86RegInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
+void TR::X86RegInstruction::assignRegisters()
 {
     if (getDependencyConditions()) {
         getTargetRegister()->block();
-
-        getDependencyConditions()->assignPostConditionRegisters(this, kindsToBeAssigned, cg());
-
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
         getTargetRegister()->unblock();
     }
 
-    if (kindsToBeAssigned & getTargetRegister()->getKindAsMask()) {
-        TR::RealRegister *assignedRegister = getTargetRegister()->getAssignedRealRegister();
-        TR_RegisterSizes requestedRegSize = getOpCode().hasByteTarget() ? TR_ByteReg : TR_WordReg;
+    TR::RealRegister *assignedRegister = getTargetRegister()->getAssignedRealRegister();
+    TR_RegisterSizes requestedRegSize = getOpCode().hasByteTarget() ? TR_ByteReg : TR_WordReg;
 
-        if (assignedRegister == NULL) {
-            assignedRegister = assignGPRegister(this, getTargetRegister(), requestedRegSize, cg());
-        } else if (requestedRegSize == TR_ByteReg) {
-            assignedRegister = assign8BitGPRegister(this, getTargetRegister(), cg());
-        }
-
-        if (getTargetRegister()->decFutureUseCount() == 0 && assignedRegister->getState() != TR::RealRegister::Locked) {
-            cg()->traceRegFreed(getTargetRegister(), assignedRegister);
-            getTargetRegister()->setAssignedRegister(NULL);
-            assignedRegister->setState(TR::RealRegister::Unlatched);
-        }
-        setTargetRegister(assignedRegister);
+    if (assignedRegister == NULL) {
+        assignedRegister = assignGPRegister(this, getTargetRegister(), requestedRegSize, cg());
+    } else if (requestedRegSize == TR_ByteReg) {
+        assignedRegister = assign8BitGPRegister(this, getTargetRegister(), cg());
     }
+
+    if (getTargetRegister()->decFutureUseCount() == 0 && assignedRegister->getState() != TR::RealRegister::Locked) {
+        cg()->traceRegFreed(getTargetRegister(), assignedRegister);
+        getTargetRegister()->setAssignedRegister(NULL);
+        assignedRegister->setState(TR::RealRegister::Unlatched);
+    }
+    setTargetRegister(assignedRegister);
 
     if (getDependencyConditions()) {
         getTargetRegister()->block();
 
-        getDependencyConditions()->assignPreConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this, cg());
 
         getTargetRegister()->unblock();
     }
@@ -662,154 +655,150 @@ bool TR::X86RegRegInstruction::usesRegister(TR::Register *reg)
     return false;
 }
 
-void TR::X86RegRegInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
+void TR::X86RegRegInstruction::assignRegisters()
 {
     if (getDependencyConditions()) {
         getTargetRegister()->block();
         getSourceRegister()->block();
-        getDependencyConditions()->assignPostConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
         getTargetRegister()->unblock();
         getSourceRegister()->unblock();
     }
 
-    if (kindsToBeAssigned & getTargetRegister()->getKindAsMask()) {
-        TR::Register *firstRegister = getTargetRegister();
-        TR::Register *secondRegister = getSourceRegister();
+    TR::Register *firstRegister = getTargetRegister();
+    TR::Register *secondRegister = getSourceRegister();
 
-        TR_RegisterSizes firstRequestedRegSize = getOpCode().hasByteTarget() ? TR_ByteReg
-            : getOpCode().hasXMMTarget()                                     ? TR_QuadWordReg
-            : getOpCode().hasYMMTarget()                                     ? TR_VectorReg256
-            : getOpCode().hasZMMTarget()                                     ? TR_VectorReg512
-                                                                             : TR_WordReg;
+    TR_RegisterSizes firstRequestedRegSize = getOpCode().hasByteTarget() ? TR_ByteReg
+        : getOpCode().hasXMMTarget()                                     ? TR_QuadWordReg
+        : getOpCode().hasYMMTarget()                                     ? TR_VectorReg256
+        : getOpCode().hasZMMTarget()                                     ? TR_VectorReg512
+                                                                         : TR_WordReg;
 
-        TR_RegisterSizes secondRequestedRegSize = getOpCode().hasByteSource() ? TR_ByteReg
-            : getOpCode().hasXMMSource()                                      ? TR_QuadWordReg
-            : getOpCode().hasYMMSource()                                      ? TR_VectorReg256
-            : getOpCode().hasZMMSource()                                      ? TR_VectorReg512
-                                                                              : TR_WordReg;
+    TR_RegisterSizes secondRequestedRegSize = getOpCode().hasByteSource() ? TR_ByteReg
+        : getOpCode().hasXMMSource()                                      ? TR_QuadWordReg
+        : getOpCode().hasYMMSource()                                      ? TR_VectorReg256
+        : getOpCode().hasZMMSource()                                      ? TR_VectorReg512
+                                                                          : TR_WordReg;
 
-        // Ensure both source and target registers have the
-        // same width if they are the same virtual register.
+    // Ensure both source and target registers have the
+    // same width if they are the same virtual register.
+    //
+    if (firstRegister == secondRegister) {
+        firstRequestedRegSize = secondRequestedRegSize;
+    }
+
+    bool regRegCopy = isRegRegMove();
+    OP::Mnemonic opCode = getOpCodeValue();
+
+    if (getDependencyConditions()) {
+        getDependencyConditions()->blockPreConditionRegisters();
+        getDependencyConditions()->blockPostConditionRegisters();
+    }
+
+    secondRegister->block();
+
+    TR::RealRegister *assignedFirstRegister = firstRegister->getAssignedRealRegister();
+
+    if (assignedFirstRegister == NULL) {
+        assignedFirstRegister = assignGPRegister(this, firstRegister, firstRequestedRegSize, cg());
+    } else if (firstRequestedRegSize == TR_ByteReg) {
+        assignedFirstRegister = assign8BitGPRegister(this, firstRegister, cg());
+    }
+
+    if (firstRegister->decFutureUseCount() == 0 && assignedFirstRegister->getState() != TR::RealRegister::Locked) {
+        cg()->traceRegFreed(firstRegister, assignedFirstRegister);
+        firstRegister->setAssignedRegister(NULL);
+        assignedFirstRegister->setState(TR::RealRegister::Unlatched);
+    }
+
+    secondRegister->unblock();
+    firstRegister->block();
+
+    TR::RealRegister *assignedSecondRegister = secondRegister->getAssignedRealRegister();
+
+    if (assignedSecondRegister == NULL) {
+        TR::Machine *machine = cg()->machine();
+
+        cg()->clearRegisterAssignmentFlags();
+        cg()->setRegisterAssignmentFlag(TR_NormalAssignment);
+
+        // If first use, totaluse and futureuse will be the same
         //
-        if (firstRegister == secondRegister) {
-            firstRequestedRegSize = secondRequestedRegSize;
-        }
-
-        bool regRegCopy = isRegRegMove();
-        OP::Mnemonic opCode = getOpCodeValue();
-
-        if (getDependencyConditions()) {
-            getDependencyConditions()->blockPreConditionRegisters();
-            getDependencyConditions()->blockPostConditionRegisters();
-        }
-
-        secondRegister->block();
-
-        TR::RealRegister *assignedFirstRegister = firstRegister->getAssignedRealRegister();
-
-        if (assignedFirstRegister == NULL) {
-            assignedFirstRegister = assignGPRegister(this, firstRegister, firstRequestedRegSize, cg());
-        } else if (firstRequestedRegSize == TR_ByteReg) {
-            assignedFirstRegister = assign8BitGPRegister(this, firstRegister, cg());
-        }
-
-        if (firstRegister->decFutureUseCount() == 0 && assignedFirstRegister->getState() != TR::RealRegister::Locked) {
-            cg()->traceRegFreed(firstRegister, assignedFirstRegister);
-            firstRegister->setAssignedRegister(NULL);
-            assignedFirstRegister->setState(TR::RealRegister::Unlatched);
-        }
-
-        secondRegister->unblock();
-        firstRegister->block();
-
-        TR::RealRegister *assignedSecondRegister = secondRegister->getAssignedRealRegister();
-
-        if (assignedSecondRegister == NULL) {
-            TR::Machine *machine = cg()->machine();
-
-            cg()->clearRegisterAssignmentFlags();
-            cg()->setRegisterAssignmentFlag(TR_NormalAssignment);
-
-            // If first use, totaluse and futureuse will be the same
-            //
-            if (secondRegister->getTotalUseCount() == secondRegister->getFutureUseCount()) {
-                if (regRegCopy && assignedFirstRegister->getState() == TR::RealRegister::Unlatched) {
-                    assignedSecondRegister = assignedFirstRegister;
-                } else if ((assignedSecondRegister
-                               = machine->findBestFreeGPRegister(this, secondRegister, secondRequestedRegSize, true))) {
-                    if (cg()->enableBetterSpillPlacements())
-                        cg()->removeBetterSpillPlacementCandidate(toRealRegister(assignedSecondRegister));
-                } else {
-                    cg()->setRegisterAssignmentFlag(TR_RegisterSpilled);
-                    assignedSecondRegister = machine->freeBestGPRegister(this, secondRegister, secondRequestedRegSize);
-                }
-            }
-
-            // Depending on direction of assignment, must get register back from spilled state
-            //
-            else {
-                cg()->setRegisterAssignmentFlag(TR_RegisterReloaded);
-                assignedSecondRegister
-                    = machine->reverseGPRSpillState(this, secondRegister, NULL, secondRequestedRegSize);
-            }
-
-            secondRegister->setAssignedRegister(assignedSecondRegister);
-            secondRegister->setAssignedAsByteRegister(secondRequestedRegSize == TR_ByteReg);
-            assignedSecondRegister->setAssignedRegister(secondRegister);
-            assignedSecondRegister->setState(TR::RealRegister::Assigned, secondRegister->isPlaceholderReg());
-            cg()->traceRegAssigned(secondRegister, assignedSecondRegister);
-        } else if (secondRequestedRegSize == TR_ByteReg) {
-            assignedSecondRegister = assign8BitGPRegister(this, secondRegister, cg());
-        }
-
-        if (secondRegister->decFutureUseCount() == 0
-            && assignedSecondRegister->getState() != TR::RealRegister::Locked) {
-            cg()->traceRegFreed(secondRegister, assignedSecondRegister);
-            secondRegister->setAssignedRegister(NULL);
-            assignedSecondRegister->setState(TR::RealRegister::Unlatched);
-        }
-
-        firstRegister->unblock();
-
-        if (getDependencyConditions()) {
-            getDependencyConditions()->unblockPreConditionRegisters();
-            getDependencyConditions()->unblockPostConditionRegisters();
-        }
-
-        setTargetRegister(assignedFirstRegister);
-        setSourceRegister(assignedSecondRegister);
-
-        if (getSourceRegister() == getTargetRegister() && regRegCopy) {
-            // Remove this instruction from the stream because it is a noop
-            // need to leave this instruction's pointers alone because they
-            // will be used in the main assignment loop to traverse to the
-            // instruction to be assigned after this one
-            //
-            if (getPrev()) {
-                getPrev()->setNext(getNext());
-            }
-            if (getNext()) {
-                getNext()->setPrev(getPrev());
+        if (secondRegister->getTotalUseCount() == secondRegister->getFutureUseCount()) {
+            if (regRegCopy && assignedFirstRegister->getState() == TR::RealRegister::Unlatched) {
+                assignedSecondRegister = assignedFirstRegister;
+            } else if ((assignedSecondRegister
+                           = machine->findBestFreeGPRegister(this, secondRegister, secondRequestedRegSize, true))) {
+                if (cg()->enableBetterSpillPlacements())
+                    cg()->removeBetterSpillPlacementCandidate(toRealRegister(assignedSecondRegister));
+            } else {
+                cg()->setRegisterAssignmentFlag(TR_RegisterSpilled);
+                assignedSecondRegister = machine->freeBestGPRegister(this, secondRegister, secondRequestedRegSize);
             }
         }
 
-        // If both operands to an SSE conversion routine are the same XMMR,
-        // the type of the register needs to be flipped to that of the source
-        // operand during the backward pass, so that preceding code will see
-        // the correct type.
+        // Depending on direction of assignment, must get register back from spilled state
         //
-        if (firstRegister == secondRegister) {
-            if (opCode == OP::CVTSS2SDRegReg)
-                secondRegister->setIsSinglePrecision(true);
-            else if (opCode == OP::CVTSD2SSRegReg)
-                secondRegister->setIsSinglePrecision(false);
+        else {
+            cg()->setRegisterAssignmentFlag(TR_RegisterReloaded);
+            assignedSecondRegister = machine->reverseGPRSpillState(this, secondRegister, NULL, secondRequestedRegSize);
         }
+
+        secondRegister->setAssignedRegister(assignedSecondRegister);
+        secondRegister->setAssignedAsByteRegister(secondRequestedRegSize == TR_ByteReg);
+        assignedSecondRegister->setAssignedRegister(secondRegister);
+        assignedSecondRegister->setState(TR::RealRegister::Assigned, secondRegister->isPlaceholderReg());
+        cg()->traceRegAssigned(secondRegister, assignedSecondRegister);
+    } else if (secondRequestedRegSize == TR_ByteReg) {
+        assignedSecondRegister = assign8BitGPRegister(this, secondRegister, cg());
+    }
+
+    if (secondRegister->decFutureUseCount() == 0 && assignedSecondRegister->getState() != TR::RealRegister::Locked) {
+        cg()->traceRegFreed(secondRegister, assignedSecondRegister);
+        secondRegister->setAssignedRegister(NULL);
+        assignedSecondRegister->setState(TR::RealRegister::Unlatched);
+    }
+
+    firstRegister->unblock();
+
+    if (getDependencyConditions()) {
+        getDependencyConditions()->unblockPreConditionRegisters();
+        getDependencyConditions()->unblockPostConditionRegisters();
+    }
+
+    setTargetRegister(assignedFirstRegister);
+    setSourceRegister(assignedSecondRegister);
+
+    if (getSourceRegister() == getTargetRegister() && regRegCopy) {
+        // Remove this instruction from the stream because it is a noop
+        // need to leave this instruction's pointers alone because they
+        // will be used in the main assignment loop to traverse to the
+        // instruction to be assigned after this one
+        //
+        if (getPrev()) {
+            getPrev()->setNext(getNext());
+        }
+        if (getNext()) {
+            getNext()->setPrev(getPrev());
+        }
+    }
+
+    // If both operands to an SSE conversion routine are the same XMMR,
+    // the type of the register needs to be flipped to that of the source
+    // operand during the backward pass, so that preceding code will see
+    // the correct type.
+    //
+    if (firstRegister == secondRegister) {
+        if (opCode == OP::CVTSS2SDRegReg)
+            secondRegister->setIsSinglePrecision(true);
+        else if (opCode == OP::CVTSD2SSRegReg)
+            secondRegister->setIsSinglePrecision(false);
     }
 
     if (getDependencyConditions()) {
         getTargetRegister()->block();
         getSourceRegister()->block();
-        getDependencyConditions()->assignPreConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this, cg());
         getTargetRegister()->unblock();
         getSourceRegister()->unblock();
     }
@@ -1017,13 +1006,13 @@ bool TR::X86RegRegRegInstruction::usesRegister(TR::Register *reg)
     return false;
 }
 
-void TR::X86RegRegRegInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
+void TR::X86RegRegRegInstruction::assignRegisters()
 {
     if (getDependencyConditions()) {
         getTargetRegister()->block();
         getSourceRegister()->block();
         getSource2ndRegister()->block();
-        getDependencyConditions()->assignPostConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
         getTargetRegister()->unblock();
         getSourceRegister()->unblock();
         getSource2ndRegister()->unblock();
@@ -1042,121 +1031,117 @@ void TR::X86RegRegRegInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssi
                                                                           : TR_WordReg;
     TR_RegisterSizes thirdRequestedRegSize = secondRequestedRegSize;
 
-    if (kindsToBeAssigned & getTargetRegister()->getKindAsMask()) {
-        TR::Register *firstRegister;
-        TR::Register *secondRegister;
-        TR::Register *thirdRegister;
+    TR::Register *firstRegister;
+    TR::Register *secondRegister;
+    TR::Register *thirdRegister;
 
-        firstRegister = getTargetRegister();
-        secondRegister = getSourceRegister();
-        thirdRegister = getSource2ndRegister();
+    firstRegister = getTargetRegister();
+    secondRegister = getSourceRegister();
+    thirdRegister = getSource2ndRegister();
 
-        secondRegister->block();
-        thirdRegister->block();
+    secondRegister->block();
+    thirdRegister->block();
 
-        if (getDependencyConditions()) {
-            getDependencyConditions()->blockPreConditionRegisters();
-            getDependencyConditions()->blockPostConditionRegisters();
+    if (getDependencyConditions()) {
+        getDependencyConditions()->blockPreConditionRegisters();
+        getDependencyConditions()->blockPostConditionRegisters();
+    }
+
+    TR::RealRegister *assignedFirstRegister = firstRegister->getAssignedRealRegister();
+
+    if (assignedFirstRegister == NULL) {
+        assignedFirstRegister = assignGPRegister(this, firstRegister, firstRequestedRegSize, cg());
+    } else if (firstRequestedRegSize == TR_ByteReg) {
+        assignedFirstRegister = assign8BitGPRegister(this, firstRegister, cg());
+    }
+
+    if (firstRegister->decFutureUseCount() == 0 && assignedFirstRegister->getState() != TR::RealRegister::Locked
+        && firstRegister == getTargetRegister()) {
+        cg()->traceRegFreed(firstRegister, assignedFirstRegister);
+        firstRegister->setAssignedRegister(NULL);
+        assignedFirstRegister->setState(TR::RealRegister::Unlatched);
+    }
+
+    if (getDependencyConditions()) {
+        getDependencyConditions()->unblockPreConditionRegisters();
+        getDependencyConditions()->unblockPostConditionRegisters();
+    }
+
+    secondRegister->unblock();
+
+    if (getDependencyConditions())
+        getDependencyConditions()->blockPreConditionRegisters();
+
+    firstRegister->block();
+
+    TR::RealRegister *assignedSecondRegister = secondRegister->getAssignedRealRegister();
+
+    if (assignedSecondRegister == NULL) {
+        assignedSecondRegister = assignGPRegister(this, secondRegister, secondRequestedRegSize, cg());
+    } else if (secondRequestedRegSize == TR_ByteReg) {
+        assignedSecondRegister = assign8BitGPRegister(this, secondRegister, cg());
+    }
+
+    secondRegister->decFutureUseCount();
+
+    if (thirdRegister == getTargetRegister()) {
+        if (secondRegister->getFutureUseCount() == 0
+            && assignedSecondRegister->getState() != TR::RealRegister::Locked) {
+            cg()->traceRegFreed(secondRegister, assignedSecondRegister);
+            secondRegister->setAssignedRegister(NULL);
+            assignedSecondRegister->setState(TR::RealRegister::Unlatched);
         }
-
-        TR::RealRegister *assignedFirstRegister = firstRegister->getAssignedRealRegister();
-
-        if (assignedFirstRegister == NULL) {
-            assignedFirstRegister = assignGPRegister(this, firstRegister, firstRequestedRegSize, cg());
-        } else if (firstRequestedRegSize == TR_ByteReg) {
-            assignedFirstRegister = assign8BitGPRegister(this, firstRegister, cg());
-        }
-
-        if (firstRegister->decFutureUseCount() == 0 && assignedFirstRegister->getState() != TR::RealRegister::Locked
-            && firstRegister == getTargetRegister()) {
+        if (firstRegister->getFutureUseCount() == 0 && assignedFirstRegister->getState() != TR::RealRegister::Locked) {
             cg()->traceRegFreed(firstRegister, assignedFirstRegister);
             firstRegister->setAssignedRegister(NULL);
             assignedFirstRegister->setState(TR::RealRegister::Unlatched);
         }
+    }
 
-        if (getDependencyConditions()) {
-            getDependencyConditions()->unblockPreConditionRegisters();
-            getDependencyConditions()->unblockPostConditionRegisters();
+    secondRegister->block();
+    thirdRegister->unblock();
+
+    TR::RealRegister *assignedThirdRegister = thirdRegister->getAssignedRealRegister();
+
+    if (assignedThirdRegister == NULL) {
+        assignedThirdRegister = assignGPRegister(this, thirdRegister, thirdRequestedRegSize, cg());
+    } else if (thirdRequestedRegSize == TR_ByteReg) {
+        assignedThirdRegister = assign8BitGPRegister(this, thirdRegister, cg());
+    }
+
+    if (thirdRegister->decFutureUseCount() == 0 && assignedThirdRegister->getState() != TR::RealRegister::Locked) {
+        cg()->traceRegFreed(thirdRegister, assignedThirdRegister);
+        thirdRegister->setAssignedRegister(NULL);
+        assignedThirdRegister->setState(TR::RealRegister::Unlatched);
+    }
+
+    if (firstRegister == getTargetRegister()) {
+        if (secondRegister->getFutureUseCount() == 0
+            && assignedSecondRegister->getState() != TR::RealRegister::Locked) {
+            cg()->traceRegFreed(secondRegister, assignedSecondRegister);
+            secondRegister->setAssignedRegister(NULL);
+            assignedSecondRegister->setState(TR::RealRegister::Unlatched);
         }
-
-        secondRegister->unblock();
-
-        if (getDependencyConditions())
-            getDependencyConditions()->blockPreConditionRegisters();
-
-        firstRegister->block();
-
-        TR::RealRegister *assignedSecondRegister = secondRegister->getAssignedRealRegister();
-
-        if (assignedSecondRegister == NULL) {
-            assignedSecondRegister = assignGPRegister(this, secondRegister, secondRequestedRegSize, cg());
-        } else if (secondRequestedRegSize == TR_ByteReg) {
-            assignedSecondRegister = assign8BitGPRegister(this, secondRegister, cg());
-        }
-
-        secondRegister->decFutureUseCount();
-
-        if (thirdRegister == getTargetRegister()) {
-            if (secondRegister->getFutureUseCount() == 0
-                && assignedSecondRegister->getState() != TR::RealRegister::Locked) {
-                cg()->traceRegFreed(secondRegister, assignedSecondRegister);
-                secondRegister->setAssignedRegister(NULL);
-                assignedSecondRegister->setState(TR::RealRegister::Unlatched);
-            }
-            if (firstRegister->getFutureUseCount() == 0
-                && assignedFirstRegister->getState() != TR::RealRegister::Locked) {
-                cg()->traceRegFreed(firstRegister, assignedFirstRegister);
-                firstRegister->setAssignedRegister(NULL);
-                assignedFirstRegister->setState(TR::RealRegister::Unlatched);
-            }
-        }
-
-        secondRegister->block();
-        thirdRegister->unblock();
-
-        TR::RealRegister *assignedThirdRegister = thirdRegister->getAssignedRealRegister();
-
-        if (assignedThirdRegister == NULL) {
-            assignedThirdRegister = assignGPRegister(this, thirdRegister, thirdRequestedRegSize, cg());
-        } else if (thirdRequestedRegSize == TR_ByteReg) {
-            assignedThirdRegister = assign8BitGPRegister(this, thirdRegister, cg());
-        }
-
-        if (thirdRegister->decFutureUseCount() == 0 && assignedThirdRegister->getState() != TR::RealRegister::Locked) {
+        if (thirdRegister->getFutureUseCount() == 0 && assignedThirdRegister->getState() != TR::RealRegister::Locked) {
             cg()->traceRegFreed(thirdRegister, assignedThirdRegister);
             thirdRegister->setAssignedRegister(NULL);
             assignedThirdRegister->setState(TR::RealRegister::Unlatched);
         }
-
-        if (firstRegister == getTargetRegister()) {
-            if (secondRegister->getFutureUseCount() == 0
-                && assignedSecondRegister->getState() != TR::RealRegister::Locked) {
-                cg()->traceRegFreed(secondRegister, assignedSecondRegister);
-                secondRegister->setAssignedRegister(NULL);
-                assignedSecondRegister->setState(TR::RealRegister::Unlatched);
-            }
-            if (thirdRegister->getFutureUseCount() == 0
-                && assignedThirdRegister->getState() != TR::RealRegister::Locked) {
-                cg()->traceRegFreed(thirdRegister, assignedThirdRegister);
-                thirdRegister->setAssignedRegister(NULL);
-                assignedThirdRegister->setState(TR::RealRegister::Unlatched);
-            }
-        }
-
-        setTargetRegister(assignedFirstRegister);
-        setSourceRegister(assignedSecondRegister);
-        setSource2ndRegister(assignedThirdRegister);
-        secondRegister->unblock();
-        firstRegister->unblock();
-        if (getDependencyConditions())
-            getDependencyConditions()->unblockPreConditionRegisters();
     }
+
+    setTargetRegister(assignedFirstRegister);
+    setSourceRegister(assignedSecondRegister);
+    setSource2ndRegister(assignedThirdRegister);
+    secondRegister->unblock();
+    firstRegister->unblock();
+    if (getDependencyConditions())
+        getDependencyConditions()->unblockPreConditionRegisters();
 
     if (getDependencyConditions()) {
         getTargetRegister()->block();
         getSourceRegister()->block();
         getSource2ndRegister()->block();
-        getDependencyConditions()->assignPreConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this, cg());
         getTargetRegister()->unblock();
         getSourceRegister()->unblock();
         getSource2ndRegister()->unblock();
@@ -1202,143 +1187,137 @@ bool TR::X86RegMaskRegInstruction::usesRegister(TR::Register *reg)
     return false;
 }
 
-void TR::X86RegMaskRegInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
+void TR::X86RegMaskRegInstruction::assignRegisters()
 {
     if (getDependencyConditions()) {
         getTargetRegister()->block();
         getSourceRegister()->block();
         getMaskRegister()->block();
-        getDependencyConditions()->assignPostConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
         getTargetRegister()->unblock();
         getSourceRegister()->unblock();
         getMaskRegister()->unblock();
     }
 
-    if (kindsToBeAssigned & getMaskRegister()->getKindAsMask()) {
-        if (getDependencyConditions()) {
-            getDependencyConditions()->blockPreConditionRegisters();
-            getDependencyConditions()->blockPostConditionRegisters();
-        }
-
-        TR::Register *maskRegister = getMaskRegister();
-        TR::RealRegister *assignedMaskRegister = maskRegister->getAssignedRealRegister();
-
-        if (assignedMaskRegister == NULL) {
-            assignedMaskRegister = assignGPRegister(this, maskRegister, TR_QuadWordReg, cg());
-        }
-
-        if (maskRegister->decFutureUseCount() == 0 && assignedMaskRegister->getState() != TR::RealRegister::Locked
-            && maskRegister == getMaskRegister()) {
-            cg()->traceRegFreed(maskRegister, assignedMaskRegister);
-            maskRegister->setAssignedRegister(NULL);
-            assignedMaskRegister->setState(TR::RealRegister::Unlatched);
-        }
-
-        setMaskRegister(assignedMaskRegister);
-
-        if (getDependencyConditions()) {
-            getDependencyConditions()->unblockPreConditionRegisters();
-            getDependencyConditions()->unblockPostConditionRegisters();
-        }
+    if (getDependencyConditions()) {
+        getDependencyConditions()->blockPreConditionRegisters();
+        getDependencyConditions()->blockPostConditionRegisters();
     }
 
-    if (kindsToBeAssigned & getTargetRegister()->getKindAsMask()) {
-        TR::Register *firstRegister = getTargetRegister();
-        TR::Register *secondRegister = getSourceRegister();
+    TR::Register *maskRegister = getMaskRegister();
+    TR::RealRegister *assignedMaskRegister = maskRegister->getAssignedRealRegister();
 
-        OMR::X86::Encoding encoding = getEncodingMethod();
-        TR_RegisterSizes firstRequestedRegSize = encoding == OMR::X86::EVEX_L512 ? TR_VectorReg512
-            : encoding == OMR::X86::EVEX_L256                                    ? TR_VectorReg256
-                                                                                 : TR_VectorReg128;
-
-        TR_RegisterSizes secondRequestedRegSize = firstRequestedRegSize;
-
-        bool regRegCopy = isRegRegMove();
-        OP::Mnemonic opCode = getOpCodeValue();
-
-        if (getDependencyConditions()) {
-            getDependencyConditions()->blockPreConditionRegisters();
-            getDependencyConditions()->blockPostConditionRegisters();
-        }
-
-        secondRegister->block();
-
-        TR::RealRegister *assignedFirstRegister = firstRegister->getAssignedRealRegister();
-
-        if (assignedFirstRegister == NULL) {
-            assignedFirstRegister = assignGPRegister(this, firstRegister, firstRequestedRegSize, cg());
-        }
-
-        if (firstRegister->decFutureUseCount() == 0 && assignedFirstRegister->getState() != TR::RealRegister::Locked) {
-            cg()->traceRegFreed(firstRegister, assignedFirstRegister);
-            firstRegister->setAssignedRegister(NULL);
-            assignedFirstRegister->setState(TR::RealRegister::Unlatched);
-        }
-
-        secondRegister->unblock();
-        firstRegister->block();
-
-        TR::RealRegister *assignedSecondRegister = secondRegister->getAssignedRealRegister();
-
-        if (assignedSecondRegister == NULL) {
-            TR::Machine *machine = cg()->machine();
-
-            cg()->clearRegisterAssignmentFlags();
-            cg()->setRegisterAssignmentFlag(TR_NormalAssignment);
-
-            // If first use, totaluse and futureuse will be the same
-            //
-            if (secondRegister->getTotalUseCount() == secondRegister->getFutureUseCount()) {
-                if (regRegCopy && assignedFirstRegister->getState() == TR::RealRegister::Unlatched) {
-                    assignedSecondRegister = assignedFirstRegister;
-                } else if ((assignedSecondRegister
-                               = machine->findBestFreeGPRegister(this, secondRegister, secondRequestedRegSize, true))) {
-                    if (cg()->enableBetterSpillPlacements())
-                        cg()->removeBetterSpillPlacementCandidate(toRealRegister(assignedSecondRegister));
-                } else {
-                    cg()->setRegisterAssignmentFlag(TR_RegisterSpilled);
-                    assignedSecondRegister = machine->freeBestGPRegister(this, secondRegister, secondRequestedRegSize);
-                }
-            }
-
-            // Depending on direction of assignment, must get register back from spilled state
-            //
-            else {
-                cg()->setRegisterAssignmentFlag(TR_RegisterReloaded);
-                assignedSecondRegister
-                    = machine->reverseGPRSpillState(this, secondRegister, NULL, secondRequestedRegSize);
-            }
-
-            secondRegister->setAssignedRegister(assignedSecondRegister);
-            secondRegister->setAssignedAsByteRegister(secondRequestedRegSize == TR_ByteReg);
-            assignedSecondRegister->setAssignedRegister(secondRegister);
-            assignedSecondRegister->setState(TR::RealRegister::Assigned, secondRegister->isPlaceholderReg());
-            cg()->traceRegAssigned(secondRegister, assignedSecondRegister);
-        }
-
-        if (secondRegister->decFutureUseCount() == 0
-            && assignedSecondRegister->getState() != TR::RealRegister::Locked) {
-            cg()->traceRegFreed(secondRegister, assignedSecondRegister);
-            secondRegister->setAssignedRegister(NULL);
-            assignedSecondRegister->setState(TR::RealRegister::Unlatched);
-        }
-
-        firstRegister->unblock();
-
-        if (getDependencyConditions()) {
-            getDependencyConditions()->unblockPreConditionRegisters();
-            getDependencyConditions()->unblockPostConditionRegisters();
-        }
-
-        setTargetRegister(assignedFirstRegister);
-        setSourceRegister(assignedSecondRegister);
+    if (assignedMaskRegister == NULL) {
+        assignedMaskRegister = assignGPRegister(this, maskRegister, TR_QuadWordReg, cg());
     }
+
+    if (maskRegister->decFutureUseCount() == 0 && assignedMaskRegister->getState() != TR::RealRegister::Locked
+        && maskRegister == getMaskRegister()) {
+        cg()->traceRegFreed(maskRegister, assignedMaskRegister);
+        maskRegister->setAssignedRegister(NULL);
+        assignedMaskRegister->setState(TR::RealRegister::Unlatched);
+    }
+
+    setMaskRegister(assignedMaskRegister);
+
+    if (getDependencyConditions()) {
+        getDependencyConditions()->unblockPreConditionRegisters();
+        getDependencyConditions()->unblockPostConditionRegisters();
+    }
+
+    TR::Register *firstRegister = getTargetRegister();
+    TR::Register *secondRegister = getSourceRegister();
+
+    OMR::X86::Encoding encoding = getEncodingMethod();
+    TR_RegisterSizes firstRequestedRegSize = encoding == OMR::X86::EVEX_L512 ? TR_VectorReg512
+        : encoding == OMR::X86::EVEX_L256                                    ? TR_VectorReg256
+                                                                             : TR_VectorReg128;
+
+    TR_RegisterSizes secondRequestedRegSize = firstRequestedRegSize;
+
+    bool regRegCopy = isRegRegMove();
+    OP::Mnemonic opCode = getOpCodeValue();
+
+    if (getDependencyConditions()) {
+        getDependencyConditions()->blockPreConditionRegisters();
+        getDependencyConditions()->blockPostConditionRegisters();
+    }
+
+    secondRegister->block();
+
+    TR::RealRegister *assignedFirstRegister = firstRegister->getAssignedRealRegister();
+
+    if (assignedFirstRegister == NULL) {
+        assignedFirstRegister = assignGPRegister(this, firstRegister, firstRequestedRegSize, cg());
+    }
+
+    if (firstRegister->decFutureUseCount() == 0 && assignedFirstRegister->getState() != TR::RealRegister::Locked) {
+        cg()->traceRegFreed(firstRegister, assignedFirstRegister);
+        firstRegister->setAssignedRegister(NULL);
+        assignedFirstRegister->setState(TR::RealRegister::Unlatched);
+    }
+
+    secondRegister->unblock();
+    firstRegister->block();
+
+    TR::RealRegister *assignedSecondRegister = secondRegister->getAssignedRealRegister();
+
+    if (assignedSecondRegister == NULL) {
+        TR::Machine *machine = cg()->machine();
+
+        cg()->clearRegisterAssignmentFlags();
+        cg()->setRegisterAssignmentFlag(TR_NormalAssignment);
+
+        // If first use, totaluse and futureuse will be the same
+        //
+        if (secondRegister->getTotalUseCount() == secondRegister->getFutureUseCount()) {
+            if (regRegCopy && assignedFirstRegister->getState() == TR::RealRegister::Unlatched) {
+                assignedSecondRegister = assignedFirstRegister;
+            } else if ((assignedSecondRegister
+                           = machine->findBestFreeGPRegister(this, secondRegister, secondRequestedRegSize, true))) {
+                if (cg()->enableBetterSpillPlacements())
+                    cg()->removeBetterSpillPlacementCandidate(toRealRegister(assignedSecondRegister));
+            } else {
+                cg()->setRegisterAssignmentFlag(TR_RegisterSpilled);
+                assignedSecondRegister = machine->freeBestGPRegister(this, secondRegister, secondRequestedRegSize);
+            }
+        }
+
+        // Depending on direction of assignment, must get register back from spilled state
+        //
+        else {
+            cg()->setRegisterAssignmentFlag(TR_RegisterReloaded);
+            assignedSecondRegister = machine->reverseGPRSpillState(this, secondRegister, NULL, secondRequestedRegSize);
+        }
+
+        secondRegister->setAssignedRegister(assignedSecondRegister);
+        secondRegister->setAssignedAsByteRegister(secondRequestedRegSize == TR_ByteReg);
+        assignedSecondRegister->setAssignedRegister(secondRegister);
+        assignedSecondRegister->setState(TR::RealRegister::Assigned, secondRegister->isPlaceholderReg());
+        cg()->traceRegAssigned(secondRegister, assignedSecondRegister);
+    }
+
+    if (secondRegister->decFutureUseCount() == 0 && assignedSecondRegister->getState() != TR::RealRegister::Locked) {
+        cg()->traceRegFreed(secondRegister, assignedSecondRegister);
+        secondRegister->setAssignedRegister(NULL);
+        assignedSecondRegister->setState(TR::RealRegister::Unlatched);
+    }
+
+    firstRegister->unblock();
+
+    if (getDependencyConditions()) {
+        getDependencyConditions()->unblockPreConditionRegisters();
+        getDependencyConditions()->unblockPostConditionRegisters();
+    }
+
+    setTargetRegister(assignedFirstRegister);
+    setSourceRegister(assignedSecondRegister);
 
     if (getDependencyConditions()) {
         getTargetRegister()->block();
         getSourceRegister()->block();
         getMaskRegister()->block();
-        getDependencyConditions()->assignPreConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this, cg());
         getTargetRegister()->unblock();
         getSourceRegister()->unblock();
         getMaskRegister()->unblock();
@@ -1380,14 +1359,14 @@ bool TR::X86RegMaskRegRegInstruction::usesRegister(TR::Register *reg)
     return false;
 }
 
-void TR::X86RegMaskRegRegInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
+void TR::X86RegMaskRegRegInstruction::assignRegisters()
 {
     if (getDependencyConditions()) {
         getTargetRegister()->block();
         getSourceRegister()->block();
         getSource2ndRegister()->block();
         getMaskRegister()->block();
-        getDependencyConditions()->assignPostConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
         getTargetRegister()->unblock();
         getSourceRegister()->unblock();
         getSource2ndRegister()->unblock();
@@ -1402,150 +1381,144 @@ void TR::X86RegMaskRegRegInstruction::assignRegisters(TR_RegisterKinds kindsToBe
     TR_RegisterSizes secondRequestedRegSize = firstRequestedRegSize;
     TR_RegisterSizes thirdRequestedRegSize = secondRequestedRegSize;
 
-    if (kindsToBeAssigned & getMaskRegister()->getKindAsMask()) {
-        if (getDependencyConditions()) {
-            getDependencyConditions()->blockPreConditionRegisters();
-            getDependencyConditions()->blockPostConditionRegisters();
-        }
-
-        TR::Register *maskRegister = getMaskRegister();
-        TR::RealRegister *assignedMaskRegister = maskRegister->getAssignedRealRegister();
-
-        if (assignedMaskRegister == NULL) {
-            assignedMaskRegister = assignGPRegister(this, maskRegister, TR_QuadWordReg, cg());
-        }
-
-        if (maskRegister->decFutureUseCount() == 0 && assignedMaskRegister->getState() != TR::RealRegister::Locked
-            && maskRegister == getMaskRegister()) {
-            cg()->traceRegFreed(maskRegister, assignedMaskRegister);
-            maskRegister->setAssignedRegister(NULL);
-            assignedMaskRegister->setState(TR::RealRegister::Unlatched);
-        }
-
-        setMaskRegister(assignedMaskRegister);
-
-        if (getDependencyConditions()) {
-            getDependencyConditions()->unblockPreConditionRegisters();
-            getDependencyConditions()->unblockPostConditionRegisters();
-        }
+    if (getDependencyConditions()) {
+        getDependencyConditions()->blockPreConditionRegisters();
+        getDependencyConditions()->blockPostConditionRegisters();
     }
 
-    if (kindsToBeAssigned & getTargetRegister()->getKindAsMask()) {
-        TR::Register *firstRegister;
-        TR::Register *secondRegister;
-        TR::Register *thirdRegister;
+    TR::Register *maskRegister = getMaskRegister();
+    TR::RealRegister *assignedMaskRegister = maskRegister->getAssignedRealRegister();
 
-        firstRegister = getTargetRegister();
-        secondRegister = getSourceRegister();
-        thirdRegister = getSource2ndRegister();
+    if (assignedMaskRegister == NULL) {
+        assignedMaskRegister = assignGPRegister(this, maskRegister, TR_QuadWordReg, cg());
+    }
 
-        secondRegister->block();
-        thirdRegister->block();
+    if (maskRegister->decFutureUseCount() == 0 && assignedMaskRegister->getState() != TR::RealRegister::Locked
+        && maskRegister == getMaskRegister()) {
+        cg()->traceRegFreed(maskRegister, assignedMaskRegister);
+        maskRegister->setAssignedRegister(NULL);
+        assignedMaskRegister->setState(TR::RealRegister::Unlatched);
+    }
 
-        if (getDependencyConditions()) {
-            getDependencyConditions()->blockPreConditionRegisters();
-            getDependencyConditions()->blockPostConditionRegisters();
+    setMaskRegister(assignedMaskRegister);
+
+    if (getDependencyConditions()) {
+        getDependencyConditions()->unblockPreConditionRegisters();
+        getDependencyConditions()->unblockPostConditionRegisters();
+    }
+
+    TR::Register *firstRegister;
+    TR::Register *secondRegister;
+    TR::Register *thirdRegister;
+
+    firstRegister = getTargetRegister();
+    secondRegister = getSourceRegister();
+    thirdRegister = getSource2ndRegister();
+
+    secondRegister->block();
+    thirdRegister->block();
+
+    if (getDependencyConditions()) {
+        getDependencyConditions()->blockPreConditionRegisters();
+        getDependencyConditions()->blockPostConditionRegisters();
+    }
+
+    TR::RealRegister *assignedFirstRegister = firstRegister->getAssignedRealRegister();
+
+    if (assignedFirstRegister == NULL) {
+        assignedFirstRegister = assignGPRegister(this, firstRegister, firstRequestedRegSize, cg());
+    } else if (firstRequestedRegSize == TR_ByteReg) {
+        assignedFirstRegister = assign8BitGPRegister(this, firstRegister, cg());
+    }
+
+    if (firstRegister->decFutureUseCount() == 0 && assignedFirstRegister->getState() != TR::RealRegister::Locked
+        && firstRegister == getTargetRegister()) {
+        cg()->traceRegFreed(firstRegister, assignedFirstRegister);
+        firstRegister->setAssignedRegister(NULL);
+        assignedFirstRegister->setState(TR::RealRegister::Unlatched);
+    }
+
+    if (getDependencyConditions()) {
+        getDependencyConditions()->unblockPreConditionRegisters();
+        getDependencyConditions()->unblockPostConditionRegisters();
+    }
+
+    secondRegister->unblock();
+
+    if (getDependencyConditions())
+        getDependencyConditions()->blockPreConditionRegisters();
+
+    firstRegister->block();
+
+    TR::RealRegister *assignedSecondRegister = secondRegister->getAssignedRealRegister();
+
+    if (assignedSecondRegister == NULL) {
+        assignedSecondRegister = assignGPRegister(this, secondRegister, secondRequestedRegSize, cg());
+    } else if (secondRequestedRegSize == TR_ByteReg) {
+        assignedSecondRegister = assign8BitGPRegister(this, secondRegister, cg());
+    }
+
+    secondRegister->decFutureUseCount();
+
+    if (thirdRegister == getTargetRegister()) {
+        if (secondRegister->getFutureUseCount() == 0
+            && assignedSecondRegister->getState() != TR::RealRegister::Locked) {
+            cg()->traceRegFreed(secondRegister, assignedSecondRegister);
+            secondRegister->setAssignedRegister(NULL);
+            assignedSecondRegister->setState(TR::RealRegister::Unlatched);
         }
-
-        TR::RealRegister *assignedFirstRegister = firstRegister->getAssignedRealRegister();
-
-        if (assignedFirstRegister == NULL) {
-            assignedFirstRegister = assignGPRegister(this, firstRegister, firstRequestedRegSize, cg());
-        } else if (firstRequestedRegSize == TR_ByteReg) {
-            assignedFirstRegister = assign8BitGPRegister(this, firstRegister, cg());
-        }
-
-        if (firstRegister->decFutureUseCount() == 0 && assignedFirstRegister->getState() != TR::RealRegister::Locked
-            && firstRegister == getTargetRegister()) {
+        if (firstRegister->getFutureUseCount() == 0 && assignedFirstRegister->getState() != TR::RealRegister::Locked) {
             cg()->traceRegFreed(firstRegister, assignedFirstRegister);
             firstRegister->setAssignedRegister(NULL);
             assignedFirstRegister->setState(TR::RealRegister::Unlatched);
         }
+    }
 
-        if (getDependencyConditions()) {
-            getDependencyConditions()->unblockPreConditionRegisters();
-            getDependencyConditions()->unblockPostConditionRegisters();
+    secondRegister->block();
+    thirdRegister->unblock();
+
+    TR::RealRegister *assignedThirdRegister = thirdRegister->getAssignedRealRegister();
+
+    if (assignedThirdRegister == NULL) {
+        assignedThirdRegister = assignGPRegister(this, thirdRegister, thirdRequestedRegSize, cg());
+    } else if (thirdRequestedRegSize == TR_ByteReg) {
+        assignedThirdRegister = assign8BitGPRegister(this, thirdRegister, cg());
+    }
+
+    if (thirdRegister->decFutureUseCount() == 0 && assignedThirdRegister->getState() != TR::RealRegister::Locked) {
+        cg()->traceRegFreed(thirdRegister, assignedThirdRegister);
+        thirdRegister->setAssignedRegister(NULL);
+        assignedThirdRegister->setState(TR::RealRegister::Unlatched);
+    }
+
+    if (firstRegister == getTargetRegister()) {
+        if (secondRegister->getFutureUseCount() == 0
+            && assignedSecondRegister->getState() != TR::RealRegister::Locked) {
+            cg()->traceRegFreed(secondRegister, assignedSecondRegister);
+            secondRegister->setAssignedRegister(NULL);
+            assignedSecondRegister->setState(TR::RealRegister::Unlatched);
         }
-
-        secondRegister->unblock();
-
-        if (getDependencyConditions())
-            getDependencyConditions()->blockPreConditionRegisters();
-
-        firstRegister->block();
-
-        TR::RealRegister *assignedSecondRegister = secondRegister->getAssignedRealRegister();
-
-        if (assignedSecondRegister == NULL) {
-            assignedSecondRegister = assignGPRegister(this, secondRegister, secondRequestedRegSize, cg());
-        } else if (secondRequestedRegSize == TR_ByteReg) {
-            assignedSecondRegister = assign8BitGPRegister(this, secondRegister, cg());
-        }
-
-        secondRegister->decFutureUseCount();
-
-        if (thirdRegister == getTargetRegister()) {
-            if (secondRegister->getFutureUseCount() == 0
-                && assignedSecondRegister->getState() != TR::RealRegister::Locked) {
-                cg()->traceRegFreed(secondRegister, assignedSecondRegister);
-                secondRegister->setAssignedRegister(NULL);
-                assignedSecondRegister->setState(TR::RealRegister::Unlatched);
-            }
-            if (firstRegister->getFutureUseCount() == 0
-                && assignedFirstRegister->getState() != TR::RealRegister::Locked) {
-                cg()->traceRegFreed(firstRegister, assignedFirstRegister);
-                firstRegister->setAssignedRegister(NULL);
-                assignedFirstRegister->setState(TR::RealRegister::Unlatched);
-            }
-        }
-
-        secondRegister->block();
-        thirdRegister->unblock();
-
-        TR::RealRegister *assignedThirdRegister = thirdRegister->getAssignedRealRegister();
-
-        if (assignedThirdRegister == NULL) {
-            assignedThirdRegister = assignGPRegister(this, thirdRegister, thirdRequestedRegSize, cg());
-        } else if (thirdRequestedRegSize == TR_ByteReg) {
-            assignedThirdRegister = assign8BitGPRegister(this, thirdRegister, cg());
-        }
-
-        if (thirdRegister->decFutureUseCount() == 0 && assignedThirdRegister->getState() != TR::RealRegister::Locked) {
+        if (thirdRegister->getFutureUseCount() == 0 && assignedThirdRegister->getState() != TR::RealRegister::Locked) {
             cg()->traceRegFreed(thirdRegister, assignedThirdRegister);
             thirdRegister->setAssignedRegister(NULL);
             assignedThirdRegister->setState(TR::RealRegister::Unlatched);
         }
-
-        if (firstRegister == getTargetRegister()) {
-            if (secondRegister->getFutureUseCount() == 0
-                && assignedSecondRegister->getState() != TR::RealRegister::Locked) {
-                cg()->traceRegFreed(secondRegister, assignedSecondRegister);
-                secondRegister->setAssignedRegister(NULL);
-                assignedSecondRegister->setState(TR::RealRegister::Unlatched);
-            }
-            if (thirdRegister->getFutureUseCount() == 0
-                && assignedThirdRegister->getState() != TR::RealRegister::Locked) {
-                cg()->traceRegFreed(thirdRegister, assignedThirdRegister);
-                thirdRegister->setAssignedRegister(NULL);
-                assignedThirdRegister->setState(TR::RealRegister::Unlatched);
-            }
-        }
-
-        setTargetRegister(assignedFirstRegister);
-        setSourceRegister(assignedSecondRegister);
-        setSource2ndRegister(assignedThirdRegister);
-        secondRegister->unblock();
-        firstRegister->unblock();
-        if (getDependencyConditions())
-            getDependencyConditions()->unblockPreConditionRegisters();
     }
+
+    setTargetRegister(assignedFirstRegister);
+    setSourceRegister(assignedSecondRegister);
+    setSource2ndRegister(assignedThirdRegister);
+    secondRegister->unblock();
+    firstRegister->unblock();
+    if (getDependencyConditions())
+        getDependencyConditions()->unblockPreConditionRegisters();
 
     if (getDependencyConditions()) {
         getTargetRegister()->block();
         getSourceRegister()->block();
         getSource2ndRegister()->block();
         getMaskRegister()->block();
-        getDependencyConditions()->assignPreConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this, cg());
         getTargetRegister()->unblock();
         getSourceRegister()->unblock();
         getSource2ndRegister()->unblock();
@@ -1740,49 +1713,46 @@ bool TR::X86MemInstruction::usesRegister(TR::Register *reg)
 
 TR::Snippet *TR::X86MemInstruction::getSnippetForGC() { return getMemoryReference()->getUnresolvedDataSnippet(); }
 
-void TR::X86MemInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
+void TR::X86MemInstruction::assignRegisters()
 {
     if (getDependencyConditions()) {
         getMemoryReference()->blockRegisters();
-        getDependencyConditions()->assignPostConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
         getMemoryReference()->unblockRegisters();
     }
 
-    if (kindsToBeAssigned & TR_GPR_Mask) {
-        TR::RegisterDependencyConditions *deps = getDependencyConditions();
-        if (deps) {
-            deps->blockPreConditionRegisters();
-        }
+    TR::RegisterDependencyConditions *deps = getDependencyConditions();
+    if (deps) {
+        deps->blockPreConditionRegisters();
+    }
 
-        getMemoryReference()->assignRegisters(this, cg());
+    getMemoryReference()->assignRegisters(this, cg());
 
-        if (deps) {
-            deps->unblockPreConditionRegisters();
-        }
+    if (deps) {
+        deps->unblockPreConditionRegisters();
     }
 
 #ifdef J9_PROJECT_SPECIFIC
-    if (kindsToBeAssigned & (TR_FPR_Mask | TR_VRF_Mask)) {
+    if (cg()->getRegisterKindsToAssign() & (TR_FPR_Mask | TR_VRF_Mask)) {
         TR::UnresolvedDataSnippet *snippet = getMemoryReference()->getUnresolvedDataSnippet();
         if (snippet) {
-            if (kindsToBeAssigned & (TR_FPR_Mask | TR_VRF_Mask))
-                snippet->setHasLiveXMMRegisters((cg()->machine()->fpGetNumberOfLiveXMMRs() > 0) ? true : false);
+            snippet->setHasLiveXMMRegisters((cg()->machine()->fpGetNumberOfLiveXMMRs() > 0) ? true : false);
         }
     }
 #endif
 
     if (getDependencyConditions()) {
         getMemoryReference()->blockRegisters();
-        getDependencyConditions()->assignPreConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this, cg());
         getMemoryReference()->unblockRegisters();
     }
 }
 
-void TR::X86MemTableInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
+void TR::X86MemTableInstruction::assignRegisters()
 {
     // Call inherited logic
     //
-    TR::X86MemInstruction::assignRegisters(kindsToBeAssigned);
+    TR::X86MemInstruction::assignRegisters();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1807,11 +1777,11 @@ TR::X86CallMemInstruction::X86CallMemInstruction(OP::Mnemonic op, TR::Node *node
     , _adjustsFramePointerBy(0)
 {}
 
-void TR::X86CallMemInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
+void TR::X86CallMemInstruction::assignRegisters()
 {
     if (getDependencyConditions()) {
         getMemoryReference()->blockRegisters();
-        getDependencyConditions()->assignPostConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
         getMemoryReference()->unblockRegisters();
         getDependencyConditions()->blockPostConditionRealDependencyRegisters(cg());
     }
@@ -1819,7 +1789,7 @@ void TR::X86CallMemInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssign
     if (getDependencyConditions()) {
         getDependencyConditions()->unblockPostConditionRealDependencyRegisters(cg());
         getMemoryReference()->blockRegisters();
-        getDependencyConditions()->assignPreConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this, cg());
         getMemoryReference()->unblockRegisters();
     }
 }
@@ -1928,12 +1898,12 @@ bool TR::X86MemRegInstruction::usesRegister(TR::Register *reg)
     return false;
 }
 
-void TR::X86MemRegInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
+void TR::X86MemRegInstruction::assignRegisters()
 {
     if (getDependencyConditions()) {
         getSourceRegister()->block();
         getMemoryReference()->blockRegisters();
-        getDependencyConditions()->assignPostConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
         getMemoryReference()->unblockRegisters();
         getSourceRegister()->unblock();
     }
@@ -1941,111 +1911,110 @@ void TR::X86MemRegInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigne
     TR::RealRegister *assignedRegister = NULL;
     TR_RegisterSizes requestedRegSize = TR_WordReg;
 
-    if (kindsToBeAssigned & getSourceRegister()->getKindAsMask()) {
-        assignedRegister = getSourceRegister()->getAssignedRealRegister();
-        TR::RealRegister::RegState oldState = TR::RealRegister::Free;
-        bool blockedEbp = false;
-        if ((getMemoryReference()->getBaseRegister() == cg()->getVMThreadRegister())
-            || (getMemoryReference()->getIndexRegister() == cg()->getVMThreadRegister())) {
-            blockedEbp = true;
-            oldState = cg()->machine()->getRealRegister(TR::RealRegister::ebp)->getState();
-            cg()->machine()
-                ->getRealRegister(TR::RealRegister::ebp)
-                ->setState(TR::RealRegister::Locked); //(TR::RealRegister::Locked);
-        }
-        getMemoryReference()->blockRegisters();
-        if (getDependencyConditions()) {
-            getDependencyConditions()->blockPreConditionRegisters();
-            getDependencyConditions()->blockPostConditionRegisters();
+    assignedRegister = getSourceRegister()->getAssignedRealRegister();
+    TR::RealRegister::RegState oldState = TR::RealRegister::Free;
+    bool blockedEbp = false;
+    if ((getMemoryReference()->getBaseRegister() == cg()->getVMThreadRegister())
+        || (getMemoryReference()->getIndexRegister() == cg()->getVMThreadRegister())) {
+        blockedEbp = true;
+        oldState = cg()->machine()->getRealRegister(TR::RealRegister::ebp)->getState();
+        cg()->machine()
+            ->getRealRegister(TR::RealRegister::ebp)
+            ->setState(TR::RealRegister::Locked); //(TR::RealRegister::Locked);
+    }
+    getMemoryReference()->blockRegisters();
+    if (getDependencyConditions()) {
+        getDependencyConditions()->blockPreConditionRegisters();
+        getDependencyConditions()->blockPostConditionRegisters();
+    }
+
+    if (getOpCode().hasByteSource()) {
+        requestedRegSize = TR_ByteReg;
+    } else if (getOpCode().hasXMMSource()) {
+        requestedRegSize = TR_QuadWordReg;
+    } else if (getOpCode().hasYMMSource()) {
+        requestedRegSize = TR_VectorReg256;
+    } else if (getOpCode().hasZMMSource()) {
+        requestedRegSize = TR_VectorReg512;
+    }
+
+    if (assignedRegister == NULL) {
+        assignedRegister = assignGPRegister(this, getSourceRegister(), requestedRegSize, cg());
+    } else if (requestedRegSize == TR_ByteReg) {
+        assignedRegister = assign8BitGPRegister(this, getSourceRegister(), cg());
+    }
+
+    // If the source register became discardable because of this instruction, reset
+    // its rematerializability before we allocate registers for this instruction.
+    //
+    if (cg()->enableRematerialisation() && getSourceRegister()->isDiscardable()
+        && getSourceRegister()->getRematerializationInfo()->getDefinition() == this) {
+        if (debug("dumpRemat")) {
+            diagnostic("---> Deactivating %s discardable register %s at instruction %p\n",
+                cg()->getDebug()->toString(getSourceRegister()->getRematerializationInfo()),
+                cg()->getDebug()->getName(getSourceRegister()), this);
         }
 
-        if (getOpCode().hasByteSource()) {
-            requestedRegSize = TR_ByteReg;
-        } else if (getOpCode().hasXMMSource()) {
-            requestedRegSize = TR_QuadWordReg;
-        } else if (getOpCode().hasYMMSource()) {
-            requestedRegSize = TR_VectorReg256;
-        } else if (getOpCode().hasZMMSource()) {
-            requestedRegSize = TR_VectorReg512;
-        }
-
-        if (assignedRegister == NULL) {
-            assignedRegister = assignGPRegister(this, getSourceRegister(), requestedRegSize, cg());
-        } else if (requestedRegSize == TR_ByteReg) {
-            assignedRegister = assign8BitGPRegister(this, getSourceRegister(), cg());
-        }
-
-        // If the source register became discardable because of this instruction, reset
-        // its rematerializability before we allocate registers for this instruction.
-        //
-        if (cg()->enableRematerialisation() && getSourceRegister()->isDiscardable()
-            && getSourceRegister()->getRematerializationInfo()->getDefinition() == this) {
-            if (debug("dumpRemat")) {
-                diagnostic("---> Deactivating %s discardable register %s at instruction %p\n",
-                    cg()->getDebug()->toString(getSourceRegister()->getRematerializationInfo()),
-                    cg()->getDebug()->getName(getSourceRegister()), this);
-            }
-
-            getSourceRegister()->resetIsDiscardable();
-            getSourceRegister()->getRematerializationInfo()->resetRematerialized();
-        }
+        getSourceRegister()->resetIsDiscardable();
+        getSourceRegister()->getRematerializationInfo()->resetRematerialized();
+    }
 
 #ifdef J9_PROJECT_SPECIFIC
+    if (cg()->getRegisterKindsToAssign() & (TR_FPR_Mask | TR_VRF_Mask)) {
         TR::UnresolvedDataSnippet *snippet = getMemoryReference()->getUnresolvedDataSnippet();
         if (snippet) {
-            if (kindsToBeAssigned & (TR_FPR_Mask | TR_VRF_Mask))
-                snippet->setHasLiveXMMRegisters((cg()->machine()->fpGetNumberOfLiveXMMRs() > 0) ? true : false);
+            snippet->setHasLiveXMMRegisters((cg()->machine()->fpGetNumberOfLiveXMMRs() > 0) ? true : false);
         }
+    }
 #endif
 
-        if (blockedEbp) {
-            switch (oldState) {
-                case TR::RealRegister::Free:
-                    cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Free);
-                    break;
-                case TR::RealRegister::Unlatched:
-                    cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Unlatched);
-                    break;
-                case TR::RealRegister::Assigned:
-                    cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Assigned);
-                    break;
-                case TR::RealRegister::Blocked:
-                    cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Blocked);
-                    break;
-                case TR::RealRegister::Locked:
-                    cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Locked);
-                    break;
-            }
+    if (blockedEbp) {
+        switch (oldState) {
+            case TR::RealRegister::Free:
+                cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Free);
+                break;
+            case TR::RealRegister::Unlatched:
+                cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Unlatched);
+                break;
+            case TR::RealRegister::Assigned:
+                cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Assigned);
+                break;
+            case TR::RealRegister::Blocked:
+                cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Blocked);
+                break;
+            case TR::RealRegister::Locked:
+                cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Locked);
+                break;
         }
+    }
 
-        getMemoryReference()->unblockRegisters();
+    getMemoryReference()->unblockRegisters();
 
-        if (getSourceRegister()->decFutureUseCount() == 0 && assignedRegister->getState() != TR::RealRegister::Locked) {
-            cg()->traceRegFreed(getSourceRegister(), assignedRegister);
-            getSourceRegister()->setAssignedRegister(NULL);
-            assignedRegister->setState(TR::RealRegister::Unlatched);
-        }
+    if (getSourceRegister()->decFutureUseCount() == 0 && assignedRegister->getState() != TR::RealRegister::Locked) {
+        cg()->traceRegFreed(getSourceRegister(), assignedRegister);
+        getSourceRegister()->setAssignedRegister(NULL);
+        assignedRegister->setState(TR::RealRegister::Unlatched);
+    }
 
-        setSourceRegister(assignedRegister);
+    setSourceRegister(assignedRegister);
 
-        if (assignedRegister != NULL) {
-            assignedRegister->block();
-            getMemoryReference()->assignRegisters(this, cg());
-            assignedRegister->unblock();
-        } else {
-            getMemoryReference()->assignRegisters(this, cg());
-        }
+    if (assignedRegister != NULL) {
+        assignedRegister->block();
+        getMemoryReference()->assignRegisters(this, cg());
+        assignedRegister->unblock();
+    } else {
+        getMemoryReference()->assignRegisters(this, cg());
+    }
 
-        if (getDependencyConditions()) {
-            getDependencyConditions()->unblockPreConditionRegisters();
-            getDependencyConditions()->unblockPostConditionRegisters();
-        }
+    if (getDependencyConditions()) {
+        getDependencyConditions()->unblockPreConditionRegisters();
+        getDependencyConditions()->unblockPostConditionRegisters();
     }
 
     if (getDependencyConditions()) {
         getSourceRegister()->block();
         getMemoryReference()->blockRegisters();
-        getDependencyConditions()->assignPreConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this, cg());
         getMemoryReference()->unblockRegisters();
         getSourceRegister()->unblock();
     }
@@ -2088,44 +2057,42 @@ bool TR::X86MemMaskRegInstruction::usesRegister(TR::Register *reg)
     return false;
 }
 
-void TR::X86MemMaskRegInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
+void TR::X86MemMaskRegInstruction::assignRegisters()
 {
     if (getDependencyConditions()) {
         getSourceRegister()->block();
         getMaskRegister()->block();
         getMemoryReference()->blockRegisters();
-        getDependencyConditions()->assignPostConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
         getMemoryReference()->unblockRegisters();
         getSourceRegister()->unblock();
         getMaskRegister()->unblock();
     }
 
-    if (kindsToBeAssigned & getMaskRegister()->getKindAsMask()) {
-        if (getDependencyConditions()) {
-            getDependencyConditions()->blockPreConditionRegisters();
-            getDependencyConditions()->blockPostConditionRegisters();
-        }
+    if (getDependencyConditions()) {
+        getDependencyConditions()->blockPreConditionRegisters();
+        getDependencyConditions()->blockPostConditionRegisters();
+    }
 
-        TR::Register *maskRegister = getMaskRegister();
-        TR::RealRegister *assignedMaskRegister = maskRegister->getAssignedRealRegister();
+    TR::Register *maskRegister = getMaskRegister();
+    TR::RealRegister *assignedMaskRegister = maskRegister->getAssignedRealRegister();
 
-        if (assignedMaskRegister == NULL) {
-            assignedMaskRegister = assignGPRegister(this, maskRegister, TR_QuadWordReg, cg());
-        }
+    if (assignedMaskRegister == NULL) {
+        assignedMaskRegister = assignGPRegister(this, maskRegister, TR_QuadWordReg, cg());
+    }
 
-        if (maskRegister->decFutureUseCount() == 0 && assignedMaskRegister->getState() != TR::RealRegister::Locked
-            && maskRegister == getMaskRegister()) {
-            cg()->traceRegFreed(maskRegister, assignedMaskRegister);
-            maskRegister->setAssignedRegister(NULL);
-            assignedMaskRegister->setState(TR::RealRegister::Unlatched);
-        }
+    if (maskRegister->decFutureUseCount() == 0 && assignedMaskRegister->getState() != TR::RealRegister::Locked
+        && maskRegister == getMaskRegister()) {
+        cg()->traceRegFreed(maskRegister, assignedMaskRegister);
+        maskRegister->setAssignedRegister(NULL);
+        assignedMaskRegister->setState(TR::RealRegister::Unlatched);
+    }
 
-        setMaskRegister(assignedMaskRegister);
+    setMaskRegister(assignedMaskRegister);
 
-        if (getDependencyConditions()) {
-            getDependencyConditions()->unblockPreConditionRegisters();
-            getDependencyConditions()->unblockPostConditionRegisters();
-        }
+    if (getDependencyConditions()) {
+        getDependencyConditions()->unblockPreConditionRegisters();
+        getDependencyConditions()->unblockPostConditionRegisters();
     }
 
     TR::RealRegister *assignedRegister = NULL;
@@ -2134,100 +2101,99 @@ void TR::X86MemMaskRegInstruction::assignRegisters(TR_RegisterKinds kindsToBeAss
         : encoding == OMR::X86::EVEX_L256                               ? TR_VectorReg256
                                                                         : TR_VectorReg128;
 
-    if (kindsToBeAssigned & getSourceRegister()->getKindAsMask()) {
-        assignedRegister = getSourceRegister()->getAssignedRealRegister();
-        TR::RealRegister::RegState oldState = TR::RealRegister::Free;
-        bool blockedEbp = false;
-        if ((getMemoryReference()->getBaseRegister() == cg()->getVMThreadRegister())
-            || (getMemoryReference()->getIndexRegister() == cg()->getVMThreadRegister())) {
-            blockedEbp = true;
-            oldState = cg()->machine()->getRealRegister(TR::RealRegister::ebp)->getState();
-            cg()->machine()
-                ->getRealRegister(TR::RealRegister::ebp)
-                ->setState(TR::RealRegister::Locked); //(TR::RealRegister::Locked);
-        }
-        getMemoryReference()->blockRegisters();
-        if (getDependencyConditions()) {
-            getDependencyConditions()->blockPreConditionRegisters();
-            getDependencyConditions()->blockPostConditionRegisters();
+    assignedRegister = getSourceRegister()->getAssignedRealRegister();
+    TR::RealRegister::RegState oldState = TR::RealRegister::Free;
+    bool blockedEbp = false;
+    if ((getMemoryReference()->getBaseRegister() == cg()->getVMThreadRegister())
+        || (getMemoryReference()->getIndexRegister() == cg()->getVMThreadRegister())) {
+        blockedEbp = true;
+        oldState = cg()->machine()->getRealRegister(TR::RealRegister::ebp)->getState();
+        cg()->machine()
+            ->getRealRegister(TR::RealRegister::ebp)
+            ->setState(TR::RealRegister::Locked); //(TR::RealRegister::Locked);
+    }
+    getMemoryReference()->blockRegisters();
+    if (getDependencyConditions()) {
+        getDependencyConditions()->blockPreConditionRegisters();
+        getDependencyConditions()->blockPostConditionRegisters();
+    }
+
+    if (assignedRegister == NULL) {
+        assignedRegister = assignGPRegister(this, getSourceRegister(), requestedRegSize, cg());
+    }
+
+    // If the source register became discardable because of this instruction, reset
+    // its rematerializability before we allocate registers for this instruction.
+    //
+    if (cg()->enableRematerialisation() && getSourceRegister()->isDiscardable()
+        && getSourceRegister()->getRematerializationInfo()->getDefinition() == this) {
+        if (debug("dumpRemat")) {
+            diagnostic("---> Deactivating %s discardable register %s at instruction %p\n",
+                cg()->getDebug()->toString(getSourceRegister()->getRematerializationInfo()),
+                cg()->getDebug()->getName(getSourceRegister()), this);
         }
 
-        if (assignedRegister == NULL) {
-            assignedRegister = assignGPRegister(this, getSourceRegister(), requestedRegSize, cg());
-        }
-
-        // If the source register became discardable because of this instruction, reset
-        // its rematerializability before we allocate registers for this instruction.
-        //
-        if (cg()->enableRematerialisation() && getSourceRegister()->isDiscardable()
-            && getSourceRegister()->getRematerializationInfo()->getDefinition() == this) {
-            if (debug("dumpRemat")) {
-                diagnostic("---> Deactivating %s discardable register %s at instruction %p\n",
-                    cg()->getDebug()->toString(getSourceRegister()->getRematerializationInfo()),
-                    cg()->getDebug()->getName(getSourceRegister()), this);
-            }
-
-            getSourceRegister()->resetIsDiscardable();
-            getSourceRegister()->getRematerializationInfo()->resetRematerialized();
-        }
+        getSourceRegister()->resetIsDiscardable();
+        getSourceRegister()->getRematerializationInfo()->resetRematerialized();
+    }
 
 #ifdef J9_PROJECT_SPECIFIC
+    if (cg()->getRegisterKindsToAssign() & (TR_FPR_Mask | TR_VRF_Mask)) {
         TR::UnresolvedDataSnippet *snippet = getMemoryReference()->getUnresolvedDataSnippet();
         if (snippet) {
-            if (kindsToBeAssigned & (TR_FPR_Mask | TR_VRF_Mask))
-                snippet->setHasLiveXMMRegisters((cg()->machine()->fpGetNumberOfLiveXMMRs() > 0) ? true : false);
+            snippet->setHasLiveXMMRegisters((cg()->machine()->fpGetNumberOfLiveXMMRs() > 0) ? true : false);
         }
+    }
 #endif
 
-        if (blockedEbp) {
-            switch (oldState) {
-                case TR::RealRegister::Free:
-                    cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Free);
-                    break;
-                case TR::RealRegister::Unlatched:
-                    cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Unlatched);
-                    break;
-                case TR::RealRegister::Assigned:
-                    cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Assigned);
-                    break;
-                case TR::RealRegister::Blocked:
-                    cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Blocked);
-                    break;
-                case TR::RealRegister::Locked:
-                    cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Locked);
-                    break;
-            }
+    if (blockedEbp) {
+        switch (oldState) {
+            case TR::RealRegister::Free:
+                cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Free);
+                break;
+            case TR::RealRegister::Unlatched:
+                cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Unlatched);
+                break;
+            case TR::RealRegister::Assigned:
+                cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Assigned);
+                break;
+            case TR::RealRegister::Blocked:
+                cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Blocked);
+                break;
+            case TR::RealRegister::Locked:
+                cg()->machine()->getRealRegister(TR::RealRegister::ebp)->resetState(TR::RealRegister::Locked);
+                break;
         }
+    }
 
-        getMemoryReference()->unblockRegisters();
+    getMemoryReference()->unblockRegisters();
 
-        if (getSourceRegister()->decFutureUseCount() == 0 && assignedRegister->getState() != TR::RealRegister::Locked) {
-            cg()->traceRegFreed(getSourceRegister(), assignedRegister);
-            getSourceRegister()->setAssignedRegister(NULL);
-            assignedRegister->setState(TR::RealRegister::Unlatched);
-        }
+    if (getSourceRegister()->decFutureUseCount() == 0 && assignedRegister->getState() != TR::RealRegister::Locked) {
+        cg()->traceRegFreed(getSourceRegister(), assignedRegister);
+        getSourceRegister()->setAssignedRegister(NULL);
+        assignedRegister->setState(TR::RealRegister::Unlatched);
+    }
 
-        setSourceRegister(assignedRegister);
+    setSourceRegister(assignedRegister);
 
-        if (assignedRegister != NULL) {
-            assignedRegister->block();
-            getMemoryReference()->assignRegisters(this, cg());
-            assignedRegister->unblock();
-        } else {
-            getMemoryReference()->assignRegisters(this, cg());
-        }
+    if (assignedRegister != NULL) {
+        assignedRegister->block();
+        getMemoryReference()->assignRegisters(this, cg());
+        assignedRegister->unblock();
+    } else {
+        getMemoryReference()->assignRegisters(this, cg());
+    }
 
-        if (getDependencyConditions()) {
-            getDependencyConditions()->unblockPreConditionRegisters();
-            getDependencyConditions()->unblockPostConditionRegisters();
-        }
+    if (getDependencyConditions()) {
+        getDependencyConditions()->unblockPreConditionRegisters();
+        getDependencyConditions()->unblockPostConditionRegisters();
     }
 
     if (getDependencyConditions()) {
         getSourceRegister()->block();
         getMaskRegister()->block();
         getMemoryReference()->blockRegisters();
-        getDependencyConditions()->assignPreConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this, cg());
         getMemoryReference()->unblockRegisters();
         getSourceRegister()->unblock();
         getMaskRegister()->unblock();
@@ -2343,73 +2309,70 @@ bool TR::X86RegMemInstruction::usesRegister(TR::Register *reg)
 
 TR::Snippet *TR::X86RegMemInstruction::getSnippetForGC() { return getMemoryReference()->getUnresolvedDataSnippet(); }
 
-void TR::X86RegMemInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
+void TR::X86RegMemInstruction::assignRegisters()
 {
     if (getDependencyConditions()) {
         getTargetRegister()->block();
         getMemoryReference()->blockRegisters();
-        getDependencyConditions()->assignPostConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
         getTargetRegister()->unblock();
         getMemoryReference()->unblockRegisters();
     }
 
-    if (kindsToBeAssigned & getTargetRegister()->getKindAsMask()) {
-        TR_RegisterSizes requestedRegSize = TR_WordReg;
+    TR_RegisterSizes requestedRegSize = TR_WordReg;
 
-        if (getOpCode().hasByteTarget()) {
-            requestedRegSize = TR_ByteReg;
-        } else if (getOpCode().hasXMMTarget()) {
-            requestedRegSize = TR_QuadWordReg;
-        } else if (getOpCode().hasYMMTarget()) {
-            requestedRegSize = TR_VectorReg256;
-        } else if (getOpCode().hasZMMTarget()) {
-            requestedRegSize = TR_VectorReg512;
-        }
-
-        if (getDependencyConditions()) {
-            getDependencyConditions()->blockPreConditionRegisters();
-            getDependencyConditions()->blockPostConditionRegisters();
-        }
-        getMemoryReference()->blockRegisters();
-
-        TR::RealRegister *assignedRegister = getTargetRegister()->getAssignedRealRegister();
-        if (assignedRegister == NULL) {
-            assignedRegister = assignGPRegister(this, getTargetRegister(), requestedRegSize, cg());
-        } else if (requestedRegSize == TR_ByteReg) {
-            assignedRegister = assign8BitGPRegister(this, getTargetRegister(), cg());
-        }
-
-        getMemoryReference()->unblockRegisters();
-        if (getDependencyConditions()) {
-            getDependencyConditions()->unblockPreConditionRegisters();
-            getDependencyConditions()->unblockPostConditionRegisters();
-        }
-
-        if (getTargetRegister()->decFutureUseCount() == 0 && assignedRegister->getState() != TR::RealRegister::Locked) {
-            cg()->traceRegFreed(getTargetRegister(), assignedRegister);
-            getTargetRegister()->setAssignedRegister(NULL);
-            assignedRegister->setState(TR::RealRegister::Unlatched);
-        }
-
-        if (getDependencyConditions())
-            getDependencyConditions()->blockPreConditionRegisters();
-
-        setTargetRegister(assignedRegister);
-
-        getTargetRegister()->block();
-        getMemoryReference()->assignRegisters(this, cg());
-        getTargetRegister()->unblock();
-
-        if (getDependencyConditions())
-            getDependencyConditions()->unblockPreConditionRegisters();
+    if (getOpCode().hasByteTarget()) {
+        requestedRegSize = TR_ByteReg;
+    } else if (getOpCode().hasXMMTarget()) {
+        requestedRegSize = TR_QuadWordReg;
+    } else if (getOpCode().hasYMMTarget()) {
+        requestedRegSize = TR_VectorReg256;
+    } else if (getOpCode().hasZMMTarget()) {
+        requestedRegSize = TR_VectorReg512;
     }
+
+    if (getDependencyConditions()) {
+        getDependencyConditions()->blockPreConditionRegisters();
+        getDependencyConditions()->blockPostConditionRegisters();
+    }
+    getMemoryReference()->blockRegisters();
+
+    TR::RealRegister *assignedRegister = getTargetRegister()->getAssignedRealRegister();
+    if (assignedRegister == NULL) {
+        assignedRegister = assignGPRegister(this, getTargetRegister(), requestedRegSize, cg());
+    } else if (requestedRegSize == TR_ByteReg) {
+        assignedRegister = assign8BitGPRegister(this, getTargetRegister(), cg());
+    }
+
+    getMemoryReference()->unblockRegisters();
+    if (getDependencyConditions()) {
+        getDependencyConditions()->unblockPreConditionRegisters();
+        getDependencyConditions()->unblockPostConditionRegisters();
+    }
+
+    if (getTargetRegister()->decFutureUseCount() == 0 && assignedRegister->getState() != TR::RealRegister::Locked) {
+        cg()->traceRegFreed(getTargetRegister(), assignedRegister);
+        getTargetRegister()->setAssignedRegister(NULL);
+        assignedRegister->setState(TR::RealRegister::Unlatched);
+    }
+
+    if (getDependencyConditions())
+        getDependencyConditions()->blockPreConditionRegisters();
+
+    setTargetRegister(assignedRegister);
+
+    getTargetRegister()->block();
+    getMemoryReference()->assignRegisters(this, cg());
+    getTargetRegister()->unblock();
+
+    if (getDependencyConditions())
+        getDependencyConditions()->unblockPreConditionRegisters();
 
 #ifdef J9_PROJECT_SPECIFIC
-    if (kindsToBeAssigned & (TR_FPR_Mask | TR_VRF_Mask)) {
+    if (cg()->getRegisterKindsToAssign() & (TR_FPR_Mask | TR_VRF_Mask)) {
         TR::UnresolvedDataSnippet *snippet = getMemoryReference()->getUnresolvedDataSnippet();
         if (snippet) {
-            if (kindsToBeAssigned & (TR_FPR_Mask | TR_VRF_Mask))
-                snippet->setHasLiveXMMRegisters((cg()->machine()->fpGetNumberOfLiveXMMRs() > 0) ? true : false);
+            snippet->setHasLiveXMMRegisters((cg()->machine()->fpGetNumberOfLiveXMMRs() > 0) ? true : false);
         }
     }
 #endif
@@ -2417,7 +2380,7 @@ void TR::X86RegMemInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigne
     if (getDependencyConditions()) {
         getTargetRegister()->block();
         getMemoryReference()->blockRegisters();
-        getDependencyConditions()->assignPreConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this, cg());
         getTargetRegister()->unblock();
         getMemoryReference()->unblockRegisters();
     }
@@ -2493,13 +2456,13 @@ bool TR::X86RegRegMemInstruction::usesRegister(TR::Register *reg)
     return false;
 }
 
-void TR::X86RegRegMemInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
+void TR::X86RegRegMemInstruction::assignRegisters()
 {
     if (getDependencyConditions()) {
         getMemoryReference()->blockRegisters();
         getTargetRegister()->block();
         getSource2ndRegister()->block();
-        getDependencyConditions()->assignPostConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
         getMemoryReference()->unblockRegisters();
         getTargetRegister()->unblock();
         getSource2ndRegister()->unblock();
@@ -2513,66 +2476,67 @@ void TR::X86RegRegMemInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssi
         : getOpCode().hasZMMTarget()                                ? TR_VectorReg512
                                                                     : TR_WordReg;
 
-    if (kindsToBeAssigned & getTargetRegister()->getKindAsMask()) {
 #ifdef J9_PROJECT_SPECIFIC
+    if (cg()->getRegisterKindsToAssign() & (TR_FPR_Mask | TR_VRF_Mask)) {
         TR::UnresolvedDataSnippet *snippet = getMemoryReference()->getUnresolvedDataSnippet();
-        if (snippet && (kindsToBeAssigned & (TR_FPR_Mask | TR_VRF_Mask)))
+        if (snippet) {
             snippet->setHasLiveXMMRegisters((cg()->machine()->fpGetNumberOfLiveXMMRs() > 0) ? true : false);
+        }
+    }
 #endif
 
-        assignedTargetRegister = getTargetRegister()->getAssignedRealRegister();
-        getSource2ndRegister()->block();
-        getMemoryReference()->blockRegisters();
+    assignedTargetRegister = getTargetRegister()->getAssignedRealRegister();
+    getSource2ndRegister()->block();
+    getMemoryReference()->blockRegisters();
 
-        if (assignedTargetRegister == NULL) {
-            assignedTargetRegister = assignGPRegister(this, getTargetRegister(), requestedRegSize, cg());
-        } else if (requestedRegSize == TR_ByteReg) {
-            assignedTargetRegister = assign8BitGPRegister(this, getTargetRegister(), cg());
+    if (assignedTargetRegister == NULL) {
+        assignedTargetRegister = assignGPRegister(this, getTargetRegister(), requestedRegSize, cg());
+    } else if (requestedRegSize == TR_ByteReg) {
+        assignedTargetRegister = assign8BitGPRegister(this, getTargetRegister(), cg());
+    }
+
+    getSource2ndRegister()->unblock();
+    getTargetRegister()->block();
+
+    assignedSource2ndRegister = getSource2ndRegister()->getAssignedRealRegister();
+    if (assignedSource2ndRegister == NULL) {
+        assignedSource2ndRegister = assignGPRegister(this, getSource2ndRegister(), requestedRegSize, cg());
+    }
+
+    getTargetRegister()->unblock();
+    getMemoryReference()->unblockRegisters();
+
+    if (assignedTargetRegister != NULL) {
+        assignedTargetRegister->block();
+        assignedSource2ndRegister->block();
+        getMemoryReference()->assignRegisters(this, cg());
+        assignedTargetRegister->unblock();
+        assignedSource2ndRegister->unblock();
+
+        if (getTargetRegister()->decFutureUseCount() == 0
+            && assignedTargetRegister->getState() != TR::RealRegister::Locked) {
+            cg()->traceRegFreed(getTargetRegister(), assignedTargetRegister);
+            getTargetRegister()->setAssignedRegister(NULL);
+            assignedTargetRegister->setState(TR::RealRegister::Unlatched);
         }
 
-        getSource2ndRegister()->unblock();
-        getTargetRegister()->block();
-
-        assignedSource2ndRegister = getSource2ndRegister()->getAssignedRealRegister();
-        if (assignedSource2ndRegister == NULL) {
-            assignedSource2ndRegister = assignGPRegister(this, getSource2ndRegister(), requestedRegSize, cg());
+        if (getSource2ndRegister()->decFutureUseCount() == 0
+            && assignedSource2ndRegister->getState() != TR::RealRegister::Locked) {
+            cg()->traceRegFreed(getSource2ndRegister(), assignedSource2ndRegister);
+            getSource2ndRegister()->setAssignedRegister(NULL);
+            assignedSource2ndRegister->setState(TR::RealRegister::Unlatched);
         }
-
-        getTargetRegister()->unblock();
-        getMemoryReference()->unblockRegisters();
-
-        if (assignedTargetRegister != NULL) {
-            assignedTargetRegister->block();
-            assignedSource2ndRegister->block();
-            getMemoryReference()->assignRegisters(this, cg());
-            assignedTargetRegister->unblock();
-            assignedSource2ndRegister->unblock();
-
-            if (getTargetRegister()->decFutureUseCount() == 0
-                && assignedTargetRegister->getState() != TR::RealRegister::Locked) {
-                cg()->traceRegFreed(getTargetRegister(), assignedTargetRegister);
-                getTargetRegister()->setAssignedRegister(NULL);
-                assignedTargetRegister->setState(TR::RealRegister::Unlatched);
-            }
-
-            if (getSource2ndRegister()->decFutureUseCount() == 0
-                && assignedSource2ndRegister->getState() != TR::RealRegister::Locked) {
-                cg()->traceRegFreed(getSource2ndRegister(), assignedSource2ndRegister);
-                getSource2ndRegister()->setAssignedRegister(NULL);
-                assignedSource2ndRegister->setState(TR::RealRegister::Unlatched);
-            }
-            setTargetRegister(assignedTargetRegister);
-            setSource2ndRegister(assignedSource2ndRegister);
-        } else {
-            getMemoryReference()->assignRegisters(this, cg());
-        }
+        setTargetRegister(assignedTargetRegister);
+        setSource2ndRegister(assignedSource2ndRegister);
+    } else {
+        getMemoryReference()->assignRegisters(this, cg());
     }
 
     if (getDependencyConditions()) {
         getMemoryReference()->blockRegisters();
         getTargetRegister()->block();
         getSource2ndRegister()->block();
-        getDependencyConditions()->assignPreConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this, cg());
         getMemoryReference()->unblockRegisters();
         getTargetRegister()->unblock();
         getSource2ndRegister()->unblock();
@@ -2607,95 +2571,90 @@ bool TR::X86RegMaskMemInstruction::usesRegister(TR::Register *reg)
     return false;
 }
 
-void TR::X86RegMaskMemInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
+void TR::X86RegMaskMemInstruction::assignRegisters()
 {
     if (getDependencyConditions()) {
         getTargetRegister()->block();
         getMaskRegister()->block();
         getMemoryReference()->blockRegisters();
-        getDependencyConditions()->assignPostConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
         getTargetRegister()->unblock();
         getMaskRegister()->unblock();
         getMemoryReference()->unblockRegisters();
     }
 
-    if (kindsToBeAssigned & getMaskRegister()->getKindAsMask()) {
-        if (getDependencyConditions()) {
-            getDependencyConditions()->blockPreConditionRegisters();
-            getDependencyConditions()->blockPostConditionRegisters();
-        }
-
-        TR::Register *maskRegister = getMaskRegister();
-        TR::RealRegister *assignedMaskRegister = maskRegister->getAssignedRealRegister();
-
-        if (assignedMaskRegister == NULL) {
-            assignedMaskRegister = assignGPRegister(this, maskRegister, TR_QuadWordReg, cg());
-        }
-
-        if (maskRegister->decFutureUseCount() == 0 && assignedMaskRegister->getState() != TR::RealRegister::Locked
-            && maskRegister == getMaskRegister()) {
-            cg()->traceRegFreed(maskRegister, assignedMaskRegister);
-            maskRegister->setAssignedRegister(NULL);
-            assignedMaskRegister->setState(TR::RealRegister::Unlatched);
-        }
-
-        setMaskRegister(assignedMaskRegister);
-
-        if (getDependencyConditions()) {
-            getDependencyConditions()->unblockPreConditionRegisters();
-            getDependencyConditions()->unblockPostConditionRegisters();
-        }
+    if (getDependencyConditions()) {
+        getDependencyConditions()->blockPreConditionRegisters();
+        getDependencyConditions()->blockPostConditionRegisters();
     }
 
-    if (kindsToBeAssigned & getTargetRegister()->getKindAsMask()) {
-        OMR::X86::Encoding encoding = getEncodingMethod();
-        TR_RegisterSizes requestedRegSize = encoding == OMR::X86::EVEX_L512 ? TR_VectorReg512
-            : encoding == OMR::X86::EVEX_L256                               ? TR_VectorReg256
-                                                                            : TR_VectorReg128;
+    TR::Register *maskRegister = getMaskRegister();
+    TR::RealRegister *assignedMaskRegister = maskRegister->getAssignedRealRegister();
 
-        if (getDependencyConditions()) {
-            getDependencyConditions()->blockPreConditionRegisters();
-            getDependencyConditions()->blockPostConditionRegisters();
-        }
-        getMemoryReference()->blockRegisters();
-
-        TR::RealRegister *assignedRegister = getTargetRegister()->getAssignedRealRegister();
-
-        if (assignedRegister == NULL) {
-            assignedRegister = assignGPRegister(this, getTargetRegister(), requestedRegSize, cg());
-        }
-
-        getMemoryReference()->unblockRegisters();
-        if (getDependencyConditions()) {
-            getDependencyConditions()->unblockPreConditionRegisters();
-            getDependencyConditions()->unblockPostConditionRegisters();
-        }
-
-        if (getTargetRegister()->decFutureUseCount() == 0 && assignedRegister->getState() != TR::RealRegister::Locked) {
-            cg()->traceRegFreed(getTargetRegister(), assignedRegister);
-            getTargetRegister()->setAssignedRegister(NULL);
-            assignedRegister->setState(TR::RealRegister::Unlatched);
-        }
-
-        if (getDependencyConditions())
-            getDependencyConditions()->blockPreConditionRegisters();
-
-        setTargetRegister(assignedRegister);
-
-        getTargetRegister()->block();
-        getMemoryReference()->assignRegisters(this, cg());
-        getTargetRegister()->unblock();
-
-        if (getDependencyConditions())
-            getDependencyConditions()->unblockPreConditionRegisters();
+    if (assignedMaskRegister == NULL) {
+        assignedMaskRegister = assignGPRegister(this, maskRegister, TR_QuadWordReg, cg());
     }
+
+    if (maskRegister->decFutureUseCount() == 0 && assignedMaskRegister->getState() != TR::RealRegister::Locked
+        && maskRegister == getMaskRegister()) {
+        cg()->traceRegFreed(maskRegister, assignedMaskRegister);
+        maskRegister->setAssignedRegister(NULL);
+        assignedMaskRegister->setState(TR::RealRegister::Unlatched);
+    }
+
+    setMaskRegister(assignedMaskRegister);
+
+    if (getDependencyConditions()) {
+        getDependencyConditions()->unblockPreConditionRegisters();
+        getDependencyConditions()->unblockPostConditionRegisters();
+    }
+
+    OMR::X86::Encoding encoding = getEncodingMethod();
+    TR_RegisterSizes requestedRegSize = encoding == OMR::X86::EVEX_L512 ? TR_VectorReg512
+        : encoding == OMR::X86::EVEX_L256                               ? TR_VectorReg256
+                                                                        : TR_VectorReg128;
+
+    if (getDependencyConditions()) {
+        getDependencyConditions()->blockPreConditionRegisters();
+        getDependencyConditions()->blockPostConditionRegisters();
+    }
+    getMemoryReference()->blockRegisters();
+
+    TR::RealRegister *assignedRegister = getTargetRegister()->getAssignedRealRegister();
+
+    if (assignedRegister == NULL) {
+        assignedRegister = assignGPRegister(this, getTargetRegister(), requestedRegSize, cg());
+    }
+
+    getMemoryReference()->unblockRegisters();
+    if (getDependencyConditions()) {
+        getDependencyConditions()->unblockPreConditionRegisters();
+        getDependencyConditions()->unblockPostConditionRegisters();
+    }
+
+    if (getTargetRegister()->decFutureUseCount() == 0 && assignedRegister->getState() != TR::RealRegister::Locked) {
+        cg()->traceRegFreed(getTargetRegister(), assignedRegister);
+        getTargetRegister()->setAssignedRegister(NULL);
+        assignedRegister->setState(TR::RealRegister::Unlatched);
+    }
+
+    if (getDependencyConditions())
+        getDependencyConditions()->blockPreConditionRegisters();
+
+    setTargetRegister(assignedRegister);
+
+    getTargetRegister()->block();
+    getMemoryReference()->assignRegisters(this, cg());
+    getTargetRegister()->unblock();
+
+    if (getDependencyConditions())
+        getDependencyConditions()->unblockPreConditionRegisters();
 
 #ifdef J9_PROJECT_SPECIFIC
-    if (kindsToBeAssigned & (TR_FPR_Mask | TR_VRF_Mask)) {
+    if (cg()->getRegisterKindsToAssign() & (TR_FPR_Mask | TR_VRF_Mask)) {
         TR::UnresolvedDataSnippet *snippet = getMemoryReference()->getUnresolvedDataSnippet();
         if (snippet) {
-            if (kindsToBeAssigned & (TR_FPR_Mask | TR_VRF_Mask))
-                snippet->setHasLiveXMMRegisters((cg()->machine()->fpGetNumberOfLiveXMMRs() > 0) ? true : false);
+            snippet->setHasLiveXMMRegisters((cg()->machine()->fpGetNumberOfLiveXMMRs() > 0) ? true : false);
         }
     }
 #endif
@@ -2703,7 +2662,7 @@ void TR::X86RegMaskMemInstruction::assignRegisters(TR_RegisterKinds kindsToBeAss
     if (getDependencyConditions()) {
         getTargetRegister()->block();
         getMemoryReference()->blockRegisters();
-        getDependencyConditions()->assignPreConditionRegisters(this, kindsToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this, cg());
         getTargetRegister()->unblock();
         getMemoryReference()->unblockRegisters();
     }
@@ -2817,31 +2776,27 @@ OP::Mnemonic getBranchOrSetOpCodeForFPComparison(TR::ILOpCodes cmpOp)
 // TR_IA32VFPxxx member functions
 ////////////////////////////////////////////////////////////////////////////////
 
-void TR::X86VFPDedicateInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
+void TR::X86VFPDedicateInstruction::assignRegisters()
 {
-    if (kindsToBeAssigned & getTargetRegister()->getKindAsMask()) {
-        // Going backward, the DedicateInstruction marks the point where the
-        // register can safely be used again.
-        //
-        toRealRegister(getTargetRegister())->resetState(TR::RealRegister::Free);
-    }
+    // Going backward, the DedicateInstruction marks the point where the
+    // register can safely be used again.
+    //
+    toRealRegister(getTargetRegister())->resetState(TR::RealRegister::Free);
 
     // No actual register assignment is necessary here because _targetRegister
     // is already a real register, and _memoryReference is [vfp+0]
 }
 
-void TR::X86VFPReleaseInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
+void TR::X86VFPReleaseInstruction::assignRegisters()
 {
-    if (kindsToBeAssigned & _dedicateInstruction->getTargetRegister()->getKindAsMask()) {
-        // Going backward, the ReleaseInstruction marks the point where the
-        // register must be reserved for the frame pointer.
-        //
-        // Note that it's ok to assume _dedicateInstruction->getTargetRegister()
-        // is a real register, even though register assignment hasn't reached
-        // that instruction yet, because it was a real register in the first place.
-        //
-        toRealRegister(_dedicateInstruction->getTargetRegister())->setState(TR::RealRegister::Locked);
-    }
+    // Going backward, the ReleaseInstruction marks the point where the
+    // register must be reserved for the frame pointer.
+    //
+    // Note that it's ok to assume _dedicateInstruction->getTargetRegister()
+    // is a real register, even though register assignment hasn't reached
+    // that instruction yet, because it was a real register in the first place.
+    //
+    toRealRegister(_dedicateInstruction->getTargetRegister())->setState(TR::RealRegister::Locked);
 }
 
 TR_AtomicRegion TR::X86PatchableCodeAlignmentInstruction::spinLoopAtomicRegions[] = {
@@ -2862,7 +2817,7 @@ TR_AtomicRegion TR::X86BoundaryAvoidanceInstruction::unresolvedAtomicRegions[] =
     {    0, 0 }
 };
 
-void TR::X86BoundaryAvoidanceInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
+void TR::X86BoundaryAvoidanceInstruction::assignRegisters()
 {
     if (_targetCode != NULL && _targetCode != getNext()) {
         // Someone has inserted code between the padding and the instruction
@@ -2929,10 +2884,7 @@ void TR::AMD64RegImm64SymInstruction::autoSetReloKind()
 // TR::X86VFPCallCleanupInstruction
 ////////////////////////////////////////////////////////////////////////////////
 
-void TR::X86VFPCallCleanupInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
-{
-    OMR::X86::Instruction::assignRegisters(kindsToBeAssigned);
-}
+void TR::X86VFPCallCleanupInstruction::assignRegisters() { OMR::X86::Instruction::assignRegisters(); }
 
 #ifdef J9_PROJECT_SPECIFIC
 ////////////////////////////////////////////////////////////////////////////////

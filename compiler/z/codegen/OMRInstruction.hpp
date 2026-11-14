@@ -225,7 +225,7 @@ public:
     virtual uint8_t *generateBinaryEncoding();
     virtual int32_t estimateBinaryLength(int32_t currentEstimate);
 
-    virtual void assignRegisters(TR_RegisterKinds kindToBeAssigned);
+    virtual void assignRegisters();
 
     /** @return true if reg matches any uses operand registers or implicitly used real registers */
     virtual bool refsRegister(TR::Register *reg);
@@ -448,8 +448,8 @@ protected:
     //  registerSets for generic register assignment
     int32_t gatherRegPairsAtFrontOfArray(TR::Register **regArr, int32_t sourceRegSize);
     TR::Register *assignRegisterNoDependencies(TR::Register *reg);
-    void assignOrderedRegisters(TR_RegisterKinds kindToBeAssigned);
-    virtual void assignRegistersAndDependencies(TR_RegisterKinds kindToBeAssigned);
+    void assignOrderedRegisters();
+    virtual void assignRegistersAndDependencies();
 
     void block(TR::Register **sourceReg, int32_t _sourceRegSize, TR::Register **targetReg, int targetRegSize,
         TR::MemoryReference **sourceMem, TR::MemoryReference **targetMem);

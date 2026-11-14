@@ -146,9 +146,8 @@ public:
 
     void setHasBeenRegisterAssigned(bool r) { _hasBeenRegisterAssigned = r; }
 
-    void assignRegisters(TR_RegisterKinds kindsToBeAssigned, TR::X86VFPSaveInstruction *vfpSaveInstruction);
-    void assignRegistersOnOutlinedPath(TR_RegisterKinds kindsToBeAssigned,
-        TR::X86VFPSaveInstruction *vfpSaveInstruction);
+    void assignRegisters(TR::X86VFPSaveInstruction *vfpSaveInstruction);
+    void assignRegistersOnOutlinedPath(TR::X86VFPSaveInstruction *vfpSaveInstruction);
 
     OMR::RegisterUsage *findInRegisterUsageList(TR::list<OMR::RegisterUsage *> *rul, TR::Register *virtReg);
 

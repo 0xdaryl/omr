@@ -1537,13 +1537,14 @@ void OMR::Z::CodeGenerator::recordRegisterAssignment(TR::Register *assignedReg, 
     }
 }
 
-TR_RegisterKinds OMR::Z::CodeGenerator::prepareRegistersForAssignment()
+void OMR::Z::CodeGenerator::prepareRegistersForAssignment()
 {
-    TR_RegisterKinds kindsMask = OMR::CodeGenerator::prepareRegistersForAssignment();
+    OMR::CodeGenerator::prepareRegistersForAssignment();
+
     if (!self()->isOutOfLineColdPath() && _extentOfLitPool < 0) {
         // ILGRA will call prepareRegistersForAssignment so when localRA calls it again lit pool will be set up already
         TR_ASSERT(_extentOfLitPool < 0,
-            "OMR::Z::CodeGenerator::doRegisterAssignment -- extentOfLitPool is assumed unassigned here.");
+            "OMR::Z::CodeGenerator::prepareRegistersForAssignment -- extentOfLitPool is assumed unassigned here.");
 
         int32_t numDummySnippets = comp()->getOptions()->get390LitPoolBufferSize();
 
@@ -1631,8 +1632,6 @@ TR_RegisterKinds OMR::Z::CodeGenerator::prepareRegistersForAssignment()
     machine->setNumberOfLockedRegisters(TR_GPR, lockedGPRs);
     machine->setNumberOfLockedRegisters(TR_FPR, lockedFPRs);
     machine->setNumberOfLockedRegisters(TR_VRF, lockedVRFs);
-
-    return kindsMask;
 }
 
 void OMR::Z::CodeGenerator::replaceInst(TR::Instruction *old, TR::Instruction *curr)

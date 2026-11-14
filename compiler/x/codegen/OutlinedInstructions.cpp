@@ -212,8 +212,7 @@ TR::RegisterDependencyConditions *TR_OutlinedInstructions::formEvaluatedArgument
     return depConds;
 }
 
-void TR_OutlinedInstructions::assignRegisters(TR_RegisterKinds kindsToBeAssigned,
-    TR::X86VFPSaveInstruction *vfpSaveInstruction)
+void TR_OutlinedInstructions::assignRegisters(TR::X86VFPSaveInstruction *vfpSaveInstruction)
 {
     if (hasBeenRegisterAssigned())
         return;
@@ -242,7 +241,7 @@ void TR_OutlinedInstructions::assignRegisters(TR_RegisterKinds kindsToBeAssigned
 
     // Register assign the helper dispatch instructions.
     //
-    _cg->doBackwardsRegisterAssignment(kindsToBeAssigned, _appendInstruction, appendInstruction);
+    _cg->doBackwardsRegisterAssignment(_appendInstruction, appendInstruction);
 
     // Returning to mainline, reset this counter
     _cg->setInternalControlFlowSafeNestingDepth(0);
@@ -250,8 +249,7 @@ void TR_OutlinedInstructions::assignRegisters(TR_RegisterKinds kindsToBeAssigned
     setHasBeenRegisterAssigned(true);
 }
 
-void TR_OutlinedInstructions::assignRegistersOnOutlinedPath(TR_RegisterKinds kindsToBeAssigned,
-    TR::X86VFPSaveInstruction *vfpSaveInstruction)
+void TR_OutlinedInstructions::assignRegistersOnOutlinedPath(TR::X86VFPSaveInstruction *vfpSaveInstruction)
 {
     if (hasBeenRegisterAssigned()) {
         TR_ASSERT(0, "these registers should not have been assigned already");
@@ -260,7 +258,7 @@ void TR_OutlinedInstructions::assignRegistersOnOutlinedPath(TR_RegisterKinds kin
 
     // Register assign the outlined instructions.
     //
-    _cg->doBackwardsRegisterAssignment(kindsToBeAssigned, _appendInstruction);
+    _cg->doBackwardsRegisterAssignment(_appendInstruction);
 
     // Ensure correct VFP state at the start of the outlined instruction sequence.
     //

@@ -54,15 +54,14 @@ class SymbolReference;
 }
 
 // TR::LabelInstruction function
-void TR::PPCLabelInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::PPCLabelInstruction::assignRegisters()
 {
     TR::Compilation *comp = cg()->comp();
     OMR::Logger *log = comp->log();
 
     if (TR::Instruction::getDependencyConditions()) {
-        TR::Instruction::getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
-        TR::Instruction::getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned,
-            cg());
+        TR::Instruction::getDependencyConditions()->assignPostConditionRegisters(this, cg());
+        TR::Instruction::getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
     }
 
     TR::Machine *machine = cg()->machine();
@@ -107,7 +106,7 @@ void TR::PPCLabelInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
             getLabelSymbol());
 
         if (!oi->hasBeenRegisterAssigned())
-            oi->assignRegisters(kindToBeAssigned);
+            oi->assignRegisters();
 
         if (cg()->getDebug())
             cg()->traceRegisterAssignment("OOL: Finished register assignment in OOL section\n");
@@ -126,11 +125,11 @@ void TR::PPCLabelInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
 
 // TR::PPCDepInstruction:: member functions
 
-void TR::PPCDepInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::PPCDepInstruction::assignRegisters()
 {
     if (getOpCodeValue() != TR::InstOpCode::assocreg) {
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
     } else {
         // Restore the register association using the assocreg instruction info
         int i;
@@ -153,13 +152,13 @@ bool TR::PPCDepInstruction::usesRegister(TR::Register *reg) { return _conditions
 
 // TR::PPCDepLabelInstruction:: member functions
 
-void TR::PPCDepLabelInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::PPCDepLabelInstruction::assignRegisters()
 {
-    getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+    getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
-    TR::PPCLabelInstruction::assignRegisters(kindToBeAssigned);
+    TR::PPCLabelInstruction::assignRegisters();
 
-    getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+    getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 }
 
 bool TR::PPCDepLabelInstruction::refsRegister(TR::Register *reg) { return _conditions->refsRegister(reg); }
@@ -177,7 +176,7 @@ TR::PPCConditionalBranchInstruction *TR::PPCConditionalBranchInstruction::getPPC
     return this;
 }
 
-void TR::PPCConditionalBranchInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::PPCConditionalBranchInstruction::assignRegisters()
 {
     TR::Register *virtualRegister = getConditionRegister();
     TR::RealRegister *assignedRegister = virtualRegister->getAssignedRealRegister();
@@ -198,7 +197,7 @@ void TR::PPCConditionalBranchInstruction::assignRegisters(TR_RegisterKinds kindT
         TR_ASSERT(oi, "Could not find PPCOutOfLineCodeSection stream from label.  instr=%p, label=%p\n", this,
             getLabelSymbol());
         if (!oi->hasBeenRegisterAssigned())
-            oi->assignRegisters(kindToBeAssigned);
+            oi->assignRegisters();
         if (cg()->getDebug())
             cg()->traceRegisterAssignment("OOL: Finished register assignment in OOL section\n");
 
@@ -234,21 +233,21 @@ bool TR::PPCConditionalBranchInstruction::usesRegister(TR::Register *reg)
 
 // TR::PPCDepConditionalBranchInstruction: member functions
 
-void TR::PPCDepConditionalBranchInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::PPCDepConditionalBranchInstruction::assignRegisters()
 {
     TR::Register *virtualRegister = getConditionRegister();
 
     virtualRegister->block();
 
-    getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+    getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     virtualRegister->unblock();
 
-    TR::PPCConditionalBranchInstruction::assignRegisters(kindToBeAssigned);
+    TR::PPCConditionalBranchInstruction::assignRegisters();
 
     virtualRegister->block();
 
-    getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+    getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 
     virtualRegister->unblock();
 }
@@ -292,7 +291,7 @@ bool TR::PPCSrc1Instruction::refsRegister(TR::Register *reg)
     return false;
 }
 
-void TR::PPCSrc1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::PPCSrc1Instruction::assignRegisters()
 {
     TR::Register *virtualRegister = getSource1Register();
     TR::RealRegister *assignedRegister = virtualRegister->getAssignedRealRegister();
@@ -347,19 +346,16 @@ bool TR::PPCTrg1Instruction::defsRealRegister(TR::Register *reg)
 
 bool TR::PPCTrg1Instruction::usesRegister(TR::Register *reg) { return TR::Instruction::usesRegister(reg); }
 
-void TR::PPCTrg1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
-{
-    assignRegisters(kindToBeAssigned, false);
-}
+void TR::PPCTrg1Instruction::assignRegisters() { assignRegisters(false); }
 
-void TR::PPCTrg1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned, bool excludeGPR0)
+void TR::PPCTrg1Instruction::assignRegisters(bool excludeGPR0)
 {
     TR::Register *virtualRegister = getTargetRegister();
     TR::RealRegister *assignedRegister = virtualRegister->getAssignedRealRegister();
     TR::Machine *machine = cg()->machine();
     TR_RegisterKinds kindOfRegister = virtualRegister->getKind();
 
-    TR::Instruction::assignRegisters(kindToBeAssigned);
+    TR::Instruction::assignRegisters();
 
     if (excludeGPR0 && (assignedRegister != NULL)
         && (toRealRegister(assignedRegister) == machine->getRealRegister(TR::RealRegister::gr0))) {
@@ -432,7 +428,7 @@ bool TR::PPCTrg1Src1Instruction::usesRegister(TR::Register *reg)
     return false;
 }
 
-void TR::PPCTrg1Src1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::PPCTrg1Src1Instruction::assignRegisters()
 {
     TR::Register *sourceVirtual = getSource1Register();
     TR::Register *targetVirtual = getTargetRegister();
@@ -444,9 +440,9 @@ void TR::PPCTrg1Src1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssign
     sourceVirtual->block();
 
     if ((sourceVirtual == targetVirtual) && excludeGPR0)
-        TR::PPCTrg1Instruction::assignRegisters(kindToBeAssigned, true);
+        TR::PPCTrg1Instruction::assignRegisters(true);
     else
-        TR::PPCTrg1Instruction::assignRegisters(kindToBeAssigned, false);
+        TR::PPCTrg1Instruction::assignRegisters(false);
 
     sourceVirtual->unblock();
 
@@ -525,7 +521,7 @@ bool TR::PPCSrc2Instruction::usesRegister(TR::Register *reg)
     return false;
 }
 
-void TR::PPCSrc2Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::PPCSrc2Instruction::assignRegisters()
 {
     TR::Register *virtualRegister1 = getSource1Register();
     TR::Register *virtualRegister2 = getSource2Register();
@@ -571,14 +567,14 @@ void TR::PPCSrc2Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
 
 // TR::PPCSrc3Instruction:: member functions
 
-void TR::PPCSrc3Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::PPCSrc3Instruction::assignRegisters()
 {
     TR::Register *source3Virtual = getSource3Register();
     TR::Machine *machine = cg()->machine();
     TR::RealRegister *assignedRegister;
 
     source3Virtual->block();
-    TR::PPCSrc2Instruction::assignRegisters(kindToBeAssigned);
+    TR::PPCSrc2Instruction::assignRegisters();
     source3Virtual->unblock();
 
     getSource1Register()->block();
@@ -630,14 +626,14 @@ bool TR::PPCTrg1Src2Instruction::usesRegister(TR::Register *reg)
     return false;
 }
 
-void TR::PPCTrg1Src2Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::PPCTrg1Src2Instruction::assignRegisters()
 {
     TR::Register *source2Virtual = getSource2Register();
     TR::Machine *machine = cg()->machine();
     TR::RealRegister *assignedRegister;
 
     source2Virtual->block();
-    TR::PPCTrg1Src1Instruction::assignRegisters(kindToBeAssigned);
+    TR::PPCTrg1Src1Instruction::assignRegisters();
     source2Virtual->unblock();
 
     getSource1Register()->block();
@@ -675,14 +671,14 @@ bool TR::PPCTrg1Src3Instruction::usesRegister(TR::Register *reg)
     return false;
 }
 
-void TR::PPCTrg1Src3Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::PPCTrg1Src3Instruction::assignRegisters()
 {
     TR::Register *source3Virtual = getSource3Register();
     TR::Machine *machine = cg()->machine();
     TR::RealRegister *assignedRegister;
 
     source3Virtual->block();
-    TR::PPCTrg1Src2Instruction::assignRegisters(kindToBeAssigned);
+    TR::PPCTrg1Src2Instruction::assignRegisters();
     source3Virtual->unblock();
 
     getSource1Register()->block();
@@ -738,10 +734,7 @@ bool TR::PPCMemInstruction::refsRegister(TR::Register *reg) { return getMemoryRe
 
 bool TR::PPCMemInstruction::usesRegister(TR::Register *reg) { return getMemoryReference()->refsRegister(reg); }
 
-void TR::PPCMemInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
-{
-    getMemoryReference()->assignRegisters(this, cg());
-}
+void TR::PPCMemInstruction::assignRegisters() { getMemoryReference()->assignRegisters(this, cg()); }
 
 // TR::PPCMemSrc1Instruction:: member functions
 
@@ -789,7 +782,7 @@ bool TR::PPCMemSrc1Instruction::usesRegister(TR::Register *reg)
     return false;
 }
 
-void TR::PPCMemSrc1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::PPCMemSrc1Instruction::assignRegisters()
 {
     TR::MemoryReference *mref = getMemoryReference();
     TR::Register *sourceVirtual = getSourceRegister();
@@ -800,7 +793,7 @@ void TR::PPCMemSrc1Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigne
         && (mref->getTOCOffset() > UPPER_IMMED || mref->getTOCOffset() < LOWER_IMMED);
 
     sourceVirtual->block();
-    TR::PPCMemInstruction::assignRegisters(kindToBeAssigned);
+    TR::PPCMemInstruction::assignRegisters();
     sourceVirtual->unblock();
     mBaseReal = (mBaseVirtual == NULL) ? NULL : toRealRegister(mref->getModBase());
 
@@ -967,7 +960,7 @@ bool TR::PPCTrg1MemInstruction::usesRegister(TR::Register *reg)
     return false;
 }
 
-void TR::PPCTrg1MemInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::PPCTrg1MemInstruction::assignRegisters()
 {
     TR::MemoryReference *mref = getMemoryReference();
     TR::Register *targetVirtual = getTargetRegister();
@@ -980,7 +973,7 @@ void TR::PPCTrg1MemInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigne
         excludeGPR0 = true;
 
     mref->blockRegisters();
-    TR::PPCTrg1Instruction::assignRegisters(kindToBeAssigned, excludeGPR0);
+    TR::PPCTrg1Instruction::assignRegisters(excludeGPR0);
     mref->unblockRegisters();
 
     targetVirtual->block();
@@ -1055,7 +1048,7 @@ bool TR::PPCControlFlowInstruction::usesRegister(TR::Register *reg)
     return false;
 }
 
-void TR::PPCControlFlowInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::PPCControlFlowInstruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::Node *currentNode = getNode();
@@ -1066,7 +1059,7 @@ void TR::PPCControlFlowInstruction::assignRegisters(TR_RegisterKinds kindToBeAss
     numSources = getNumSources();
     numTargets = getNumTargets();
     if (_conditions != NULL)
-        _conditions->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        _conditions->assignPostConditionRegisters(this, cg());
     for (i = 0; i < numSources; i++) {
         if (!isSourceImmediate(i))
             getSourceRegister(i)->block();
@@ -1347,5 +1340,5 @@ void TR::PPCControlFlowInstruction::assignRegisters(TR_RegisterKinds kindToBeAss
     }
 
     if (_conditions != NULL)
-        _conditions->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        _conditions->assignPreConditionRegisters(this->getPrev(), cg());
 }

@@ -376,7 +376,7 @@ int32_t TR::S390LabelInstruction::estimateBinaryLength(int32_t currentEstimate)
     return currentEstimate + estimatedSize;
 }
 
-void TR::S390LabelInstruction::assignRegistersAndDependencies(TR_RegisterKinds kindToBeAssigned)
+void TR::S390LabelInstruction::assignRegistersAndDependencies()
 {
     //
     TR::Register **_sourceReg = sourceRegBase();
@@ -392,11 +392,11 @@ void TR::S390LabelInstruction::assignRegistersAndDependencies(TR_RegisterKinds k
     //
     if (getDependencyConditions()) {
         block(_sourceReg, _sourceRegSize, _targetReg, _targetRegSize, _targetMem, _sourceMem);
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
         unblock(_sourceReg, _sourceRegSize, _targetReg, _targetRegSize, _targetMem, _sourceMem);
     }
 
-    assignOrderedRegisters(kindToBeAssigned);
+    assignOrderedRegisters();
 
     // Compute bit vector of free regs
     //  if none found, find best spill register
@@ -415,7 +415,7 @@ void TR::S390LabelInstruction::assignRegistersAndDependencies(TR_RegisterKinds k
 // TR::S390BranchInstruction:: member functions
 ////////////////////////////////////////////////////////
 
-void TR::S390BranchInstruction::assignRegistersAndDependencies(TR_RegisterKinds kindToBeAssigned)
+void TR::S390BranchInstruction::assignRegistersAndDependencies()
 {
     //
     // If there are any dependency conditions on this instruction, apply them.
@@ -431,11 +431,11 @@ void TR::S390BranchInstruction::assignRegistersAndDependencies(TR_RegisterKinds 
 
     if (getDependencyConditions()) {
         block(_sourceReg, _sourceRegSize, _targetReg, _targetRegSize, _targetMem, _sourceMem);
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
         unblock(_sourceReg, _sourceRegSize, _targetReg, _targetRegSize, _targetMem, _sourceMem);
     }
 
-    assignOrderedRegisters(kindToBeAssigned);
+    assignOrderedRegisters();
 
     // Compute bit vector of free regs
     //  if none found, find best spill register
@@ -450,7 +450,7 @@ void TR::S390BranchInstruction::assignRegistersAndDependencies(TR_RegisterKinds 
         TR_ASSERT(oi, "Could not find S390OutOfLineCodeSection stream from label.  instr=%p, label=%p\n", this,
             getLabelSymbol());
         if (!oi->hasBeenRegisterAssigned())
-            oi->assignRegisters(kindToBeAssigned);
+            oi->assignRegisters();
     }
     if (getOpCode().getOpCodeValue() == TR::InstOpCode::AP /*&&     toS390SS2Instruction(this)->getLabel()*/) {
         TR_S390OutOfLineCodeSection *oi
@@ -458,7 +458,7 @@ void TR::S390BranchInstruction::assignRegistersAndDependencies(TR_RegisterKinds 
         TR_ASSERT(oi, "Could not find S390OutOfLineCodeSection stream from label.  instr=%p, label=%p\n", this,
             toS390SS2Instruction(this)->getLabel());
         if (!oi->hasBeenRegisterAssigned())
-            oi->assignRegisters(kindToBeAssigned);
+            oi->assignRegisters();
     }
     if (getOpCode().isBranchOp() && getLabelSymbol()->isEndOfColdInstructionStream()) {
         // This if statement prevents RA to restore register snapshot on regular branches to the
@@ -905,7 +905,7 @@ int32_t TR::S390PseudoInstruction::estimateBinaryLength(int32_t currentEstimate)
 // TR::S390DebugCounterBumpInstruction:: member functions
 ////////////////////////////////////////////////////////////////////////////////
 
-void TR::S390DebugCounterBumpInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::S390DebugCounterBumpInstruction::assignRegisters()
 {
     // Find a free real register for DCB to use during binary encoding to avoid spilling scratch registers
     for (auto i = TR::RealRegister::FirstGPR + 1; i <= TR::RealRegister::LastAssignableGPR; i++) {
@@ -918,7 +918,7 @@ void TR::S390DebugCounterBumpInstruction::assignRegisters(TR_RegisterKinds kindT
         }
     }
 
-    assignRegistersAndDependencies(kindToBeAssigned);
+    assignRegistersAndDependencies();
 }
 
 /**
@@ -4568,7 +4568,7 @@ uint8_t *TR::S390SIYInstruction::generateBinaryEncoding()
 // TR::S390SILInstruction:: member functions
 ////////////////////////////////////////////////////////////////////////////////
 
-void TR::S390SILInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::S390SILInstruction::assignRegisters()
 {
     if (getOpCodeValue() == TR::InstOpCode::TBEGIN || getOpCodeValue() == TR::InstOpCode::TBEGINC) {
         uint16_t immValue = getSourceImmediate();
@@ -4582,7 +4582,7 @@ void TR::S390SILInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
         setSourceImmediate(immValue);
     }
 
-    assignRegistersAndDependencies(kindToBeAssigned);
+    assignRegistersAndDependencies();
 
     // Modify TBEGIN/TBEGINC's General Register Save Mask (GRSM) to only include
     // live registers.

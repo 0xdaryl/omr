@@ -723,38 +723,35 @@ static void handleLoadWithRegRanges(TR::Instruction *inst, TR::CodeGenerator *cg
     }
 }
 
-void OMR::Z::Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void OMR::Z::Instruction::assignRegisters()
 {
     TR::Compilation *comp = cg()->comp();
 
     if (getOpCodeValue() != TR::InstOpCode::assocreg) {
-        self()->assignRegistersAndDependencies(kindToBeAssigned);
+        self()->assignRegistersAndDependencies();
     } else if (cg()->enableRegisterAssociations()) {
-        // if (kindToBeAssigned == TR_GPR)
-        {
-            TR::Machine *machine = cg()->machine();
+        TR::Machine *machine = cg()->machine();
 
-            int32_t first = TR::RealRegister::FirstGPR;
-            int32_t last = TR::RealRegister::LastAssignableVRF;
-            // Step 1 : First traverse the existing associations and remove them so that they don't interfere with the
-            // new ones
-            for (int32_t i = first; i <= last; ++i) {
-                TR::Register *virtReg = machine->getVirtualAssociatedWithReal((TR::RealRegister::RegNum)(i));
-                if (virtReg) {
-                    virtReg->setAssociation(TR::RealRegister::NoReg);
-                }
+        int32_t first = TR::RealRegister::FirstGPR;
+        int32_t last = TR::RealRegister::LastAssignableVRF;
+        // Step 1 : First traverse the existing associations and remove them so that they don't interfere with the
+        // new ones
+        for (int32_t i = first; i <= last; ++i) {
+            TR::Register *virtReg = machine->getVirtualAssociatedWithReal((TR::RealRegister::RegNum)(i));
+            if (virtReg) {
+                virtReg->setAssociation(TR::RealRegister::NoReg);
             }
-
-            // Step 2 : loop through and set up the new associations (both on the machine and by associating the virtual
-            // registers with their real dependencies)
-            TR::RegisterDependencyGroup *depGroup = getDependencyConditions()->getPostConditions();
-            for (int32_t j = 0; j < last; ++j) {
-                TR::Register *virtReg = depGroup->getRegisterDependency(j)->getRegister();
-                machine->setVirtualAssociatedWithReal((TR::RealRegister::RegNum)(j + 1), virtReg);
-            }
-
-            machine->setRegisterWeightsFromAssociations();
         }
+
+        // Step 2 : loop through and set up the new associations (both on the machine and by associating the virtual
+        // registers with their real dependencies)
+        TR::RegisterDependencyGroup *depGroup = getDependencyConditions()->getPostConditions();
+        for (int32_t j = 0; j < last; ++j) {
+            TR::Register *virtReg = depGroup->getRegisterDependency(j)->getRegister();
+            machine->setVirtualAssociatedWithReal((TR::RealRegister::RegNum)(j + 1), virtReg);
+        }
+
+        machine->setRegisterWeightsFromAssociations();
     }
 
     // If we are register assigning an EX or EXRL instruction with the isOutOfLineEX flag set
@@ -766,7 +763,7 @@ void OMR::Z::Instruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
         outOfLineEXInstr->setPrev(getPrev()); // Temporarily set Prev() instruction of snippet to Prev() of EX
                                               // just in case we insert LR_move on assignRegisters()
         cg()->tracePreRAInstruction(outOfLineEXInstr);
-        outOfLineEXInstr->assignRegisters(kindToBeAssigned);
+        outOfLineEXInstr->assignRegisters();
         TR::RegisterDependencyConditions *deps = outOfLineEXInstr->getDependencyConditions();
         if (deps) // merge the dependency into the EX deps
         {
@@ -1118,7 +1115,7 @@ bool OMR::Z::Instruction::anySpilledRegisters(TR::MemoryReference **listMem, int
     return false;
 }
 
-void OMR::Z::Instruction::assignOrderedRegisters(TR_RegisterKinds kindToBeAssigned)
+void OMR::Z::Instruction::assignOrderedRegisters()
 {
     int32_t i;
     int32_t numTrgtPairs = 0;
@@ -1247,7 +1244,7 @@ void OMR::Z::Instruction::assignOrderedRegisters(TR_RegisterKinds kindToBeAssign
     }
 
     if (getDependencyConditions()) {
-        getDependencyConditions()->assignPreConditionRegisters(getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(getPrev(), cg());
     }
 
     // unblock blocked targetRegs
@@ -1295,7 +1292,7 @@ void OMR::Z::Instruction::assignOrderedRegisters(TR_RegisterKinds kindToBeAssign
     self()->unblock(_sourceReg, _sourceRegSize, _targetReg, _targetRegSize, _sourceMem, _targetMem);
 }
 
-void OMR::Z::Instruction::assignRegistersAndDependencies(TR_RegisterKinds kindToBeAssigned)
+void OMR::Z::Instruction::assignRegistersAndDependencies()
 {
     //
 
@@ -1314,7 +1311,7 @@ void OMR::Z::Instruction::assignRegistersAndDependencies(TR_RegisterKinds kindTo
         TR_ASSERT(oi, "Could not find S390OutOfLineCodeSection stream from label.  instr=%p, label=%p\n", self(),
             ((TR::S390RIEInstruction *)self())->getLabelSymbol());
         if (!oi->hasBeenRegisterAssigned())
-            oi->assignRegisters(kindToBeAssigned);
+            oi->assignRegisters();
     }
     // If there are any dependency conditions on this instruction, apply them.
     // Any register or memory references must be blocked before the condition
@@ -1322,7 +1319,7 @@ void OMR::Z::Instruction::assignRegistersAndDependencies(TR_RegisterKinds kindTo
     //
     if (getDependencyConditions()) {
         self()->block(_sourceReg, _sourceRegSize, _targetReg, _targetRegSize, _sourceMem, _targetMem);
-        getDependencyConditions()->assignPostConditionRegisters(self(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(self(), cg());
 
         // FPR and VRF register files overlap. Some of the FPRs are non-volatile but if they hold vector data
         // that part of the data would not be preserved. This code looks at the data stored in non-volatile FPRs
@@ -1350,7 +1347,7 @@ void OMR::Z::Instruction::assignRegistersAndDependencies(TR_RegisterKinds kindTo
         self()->unblock(_sourceReg, _sourceRegSize, _targetReg, _targetRegSize, _sourceMem, _targetMem);
     }
 
-    self()->assignOrderedRegisters(kindToBeAssigned);
+    self()->assignOrderedRegisters();
 
     // Compute bit vector of free regs
     //  if none found, find best spill register

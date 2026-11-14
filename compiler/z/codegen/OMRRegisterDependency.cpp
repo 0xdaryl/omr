@@ -479,22 +479,22 @@ void OMR::Z::RegisterDependencyConditions::addPostCondition(TR::Register *vr, TR
 }
 
 void OMR::Z::RegisterDependencyConditions::assignPreConditionRegisters(TR::Instruction *currentInstruction,
-    TR_RegisterKinds kindToBeAssigned, TR::CodeGenerator *cg)
+    TR::CodeGenerator *cg)
 {
     if (_preConditions != NULL) {
         cg->clearRegisterAssignmentFlags();
         cg->setRegisterAssignmentFlag(TR_PreDependencyCoercion);
-        _preConditions->assignRegisters(currentInstruction, kindToBeAssigned, _addCursorForPre, cg);
+        _preConditions->assignRegisters(currentInstruction, _addCursorForPre, cg);
     }
 }
 
 void OMR::Z::RegisterDependencyConditions::assignPostConditionRegisters(TR::Instruction *currentInstruction,
-    TR_RegisterKinds kindToBeAssigned, TR::CodeGenerator *cg)
+    TR::CodeGenerator *cg)
 {
     if (_postConditions != NULL) {
         cg->clearRegisterAssignmentFlags();
         cg->setRegisterAssignmentFlag(TR_PostDependencyCoercion);
-        _postConditions->assignRegisters(currentInstruction, kindToBeAssigned, _addCursorForPost, cg);
+        _postConditions->assignRegisters(currentInstruction, _addCursorForPost, cg);
     }
 }
 
@@ -651,8 +651,8 @@ uint32_t OMR::Z::RegisterDependencyGroup::genBitMapOfAssignableGPRs(TR::CodeGene
     return availRegMap;
 }
 
-void OMR::Z::RegisterDependencyGroup::assignRegisters(TR::Instruction *currentInstruction,
-    TR_RegisterKinds kindToBeAssigned, uint32_t numOfDependencies, TR::CodeGenerator *cg)
+void OMR::Z::RegisterDependencyGroup::assignRegisters(TR::Instruction *currentInstruction, uint32_t numOfDependencies,
+    TR::CodeGenerator *cg)
 {
     TR::Compilation *comp = cg->comp();
     OMR::Logger *log = comp->log();

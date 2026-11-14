@@ -72,7 +72,7 @@ bool TR::RtypeInstruction::defsRealRegister(TR::Register *reg)
     return (reg == getTargetRegister()->getAssignedRegister());
 }
 
-void TR::RtypeInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::RtypeInstruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::Register *target1Virtual = getTargetRegister();
@@ -80,7 +80,7 @@ void TR::RtypeInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
     TR::Register *source2Virtual = getSource2Register();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     source1Virtual->block();
     target1Virtual->block();
@@ -101,7 +101,7 @@ void TR::RtypeInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
     source2Virtual->unblock();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 
     setTargetRegister(assignedTarget1Register);
     setSource1Register(assignedSource1Register);
@@ -138,14 +138,14 @@ bool TR::ItypeInstruction::defsRealRegister(TR::Register *reg)
     return (reg == getTargetRegister()->getAssignedRegister());
 }
 
-void TR::ItypeInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::ItypeInstruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::Register *target1Virtual = getTargetRegister();
     TR::Register *source1Virtual = getSource1Register();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     target1Virtual->block();
     TR::RealRegister *assignedSource1Register = machine->assignOneRegister(this, source1Virtual);
@@ -156,7 +156,7 @@ void TR::ItypeInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
     source1Virtual->unblock();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 
     setTargetRegister(assignedTarget1Register);
     setSource1Register(assignedSource1Register);
@@ -192,14 +192,14 @@ bool TR::LoadInstruction::defsRealRegister(TR::Register *reg)
     return (reg == getTargetRegister()->getAssignedRegister());
 }
 
-void TR::LoadInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::LoadInstruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::MemoryReference *mref = getMemoryReference();
     TR::Register *targetVirtual = getTargetRegister();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     mref->blockRegisters();
     setTargetRegister(machine->assignOneRegister(this, targetVirtual));
@@ -210,7 +210,7 @@ void TR::LoadInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
     targetVirtual->unblock();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 }
 
 uint8_t *TR::LoadInstruction::generateBinaryEncoding()
@@ -251,14 +251,14 @@ bool TR::StypeInstruction::defsRegister(TR::Register *reg) { return false; }
 
 bool TR::StypeInstruction::defsRealRegister(TR::Register *reg) { return false; }
 
-void TR::StypeInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::StypeInstruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::Register *source1Virtual = getSource1Register();
     TR::Register *source2Virtual = getSource2Register();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     source1Virtual->block();
     TR::RealRegister *assignedSource2Register = machine->assignOneRegister(this, source2Virtual);
@@ -269,7 +269,7 @@ void TR::StypeInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
     source2Virtual->unblock();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 
     setSource1Register(assignedSource1Register);
     setSource2Register(assignedSource2Register);
@@ -305,14 +305,14 @@ bool TR::StoreInstruction::defsRegister(TR::Register *reg) { return false; }
 
 bool TR::StoreInstruction::defsRealRegister(TR::Register *reg) { return false; }
 
-void TR::StoreInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::StoreInstruction::assignRegisters()
 {
     TR::Machine *machine = cg()->machine();
     TR::MemoryReference *mref = getMemoryReference();
     TR::Register *source1Virtual = getSource1Register();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     source1Virtual->block();
     mref->assignRegisters(this, cg());
@@ -323,7 +323,7 @@ void TR::StoreInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
     mref->unblockRegisters();
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 }
 
 uint8_t *TR::StoreInstruction::generateBinaryEncoding()
@@ -427,17 +427,17 @@ bool TR::UtypeInstruction::defsRealRegister(TR::Register *reg)
     return (reg == getTargetRegister()->getAssignedRegister());
 }
 
-void TR::UtypeInstruction::assignRegisters(TR_RegisterKinds kindToBeAssigned)
+void TR::UtypeInstruction::assignRegisters()
 {
     if (getDependencyConditions())
-        getDependencyConditions()->assignPostConditionRegisters(this, kindToBeAssigned, cg());
+        getDependencyConditions()->assignPostConditionRegisters(this, cg());
 
     TR::Machine *machine = cg()->machine();
     TR::Register *targetVirtual = getTargetRegister();
     setTargetRegister(machine->assignOneRegister(this, targetVirtual));
 
     if (getDependencyConditions())
-        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), kindToBeAssigned, cg());
+        getDependencyConditions()->assignPreConditionRegisters(this->getPrev(), cg());
 }
 
 uint8_t *TR::UtypeInstruction::generateBinaryEncoding()
