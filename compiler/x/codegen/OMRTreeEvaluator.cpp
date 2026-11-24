@@ -4429,8 +4429,6 @@ TR::Register *OMR::X86::TreeEvaluator::BBStartEvaluator(TR::Node *node, TR::Code
         machine->clearRegisterAssociations();
         machine->setGPRWeightsFromAssociations();
 
-        machine->resetXMMGlobalRegisters();
-
         TR::LabelSymbol *label = node->getLabel();
         TR::X86LabelInstruction *inst = 0;
         if (!label) {

@@ -1189,13 +1189,10 @@ TR::Register *OMR::X86::TreeEvaluator::dRegLoadEvaluator(TR::Node *node, TR::Cod
 TR::Register *OMR::X86::TreeEvaluator::fRegStoreEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
     TR::Node *child = node->getFirstChild();
-    int32_t globalRegNum = node->getGlobalRegisterNumber();
-    TR::Machine *machine = cg->machine();
     TR::Register *globalReg = cg->evaluate(child);
 
     TR_ASSERT_FATAL(globalReg->getKind() == TR_FPR, "Register must be type TR_FPR in fRegStoreEvaluator");
 
-    machine->setXMMGlobalRegister(globalRegNum - machine->getNumGlobalGPRs(), globalReg);
     cg->decReferenceCount(child);
     return globalReg;
 }
@@ -1203,13 +1200,10 @@ TR::Register *OMR::X86::TreeEvaluator::fRegStoreEvaluator(TR::Node *node, TR::Co
 TR::Register *OMR::X86::TreeEvaluator::dRegStoreEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
     TR::Node *child = node->getFirstChild();
-    int32_t globalRegNum = node->getGlobalRegisterNumber();
-    TR::Machine *machine = cg->machine();
     TR::Register *globalReg = cg->evaluate(child);
 
     TR_ASSERT_FATAL(globalReg->getKind() == TR_FPR, "Register must be type TR_FPR in dRegStoreEvaluator");
 
-    machine->setXMMGlobalRegister(globalRegNum - machine->getNumGlobalGPRs(), globalReg);
     cg->decReferenceCount(child);
     return globalReg;
 }

@@ -28,7 +28,6 @@ OMR::X86::I386::Machine::Machine(TR::CodeGenerator *cg)
     // Initialize fields in Machine superclass
     //
     _registerAssociations = _registerAssociationsStorage;
-    _xmmGlobalRegisters = _xmmGlobalRegisterStorage;
     _globalRegisterNumberToRealRegisterMap = _globalRegisterNumberToRealRegisterMapStorage;
 
     // Initialize register limits

@@ -55,15 +55,12 @@ namespace OMR { namespace X86 { namespace AMD64 {
 class OMR_EXTENSIBLE Machine : public OMR::X86::Machine {
     enum {
         AMD64_NUM_GPR = 16,
-        AMD64_NUM_FPR = 8, // x87 registers
-        AMD64_NUM_XMMR = 16,
         AMD64_MAX_GLOBAL_GPRS = 14,
         AMD64_MAX_8BIT_GLOBAL_GPRS = AMD64_MAX_GLOBAL_GPRS,
         AMD64_MAX_GLOBAL_FPRS = 16,
     };
 
     TR::Register *_registerAssociationsStorage[TR::RealRegister::NumRegisters];
-    TR::Register *_xmmGlobalRegisterStorage[AMD64_NUM_XMMR];
     uint32_t _globalRegisterNumberToRealRegisterMapStorage[AMD64_MAX_GLOBAL_GPRS + AMD64_MAX_GLOBAL_FPRS];
 
 public:

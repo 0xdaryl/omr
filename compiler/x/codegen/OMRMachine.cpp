@@ -170,19 +170,11 @@ void OMR::X86::Machine::initialize()
 {
     self()->OMR::Machine::initialize();
 
-    self()->resetXMMGlobalRegisters();
-
     for (int32_t i = 0; i < TR::NumAllTypes; i++) {
         _dummyLocal[i] = NULL;
     }
 
     self()->clearRegisterAssociations();
-}
-
-void OMR::X86::Machine::resetXMMGlobalRegisters()
-{
-    for (int32_t i = 0; i < getLastXMMR() - getFirstXMMR() + 1; i++)
-        self()->setXMMGlobalRegister(i, NULL);
 }
 
 TR_Debug *OMR::X86::Machine::getDebug() { return cg()->getDebug(); }

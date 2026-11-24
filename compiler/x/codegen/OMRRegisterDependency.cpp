@@ -130,12 +130,6 @@ OMR::X86::RegisterDependencyConditions::RegisterDependencyConditions(TR::Node *n
                 realHighRegNum = (TR::RealRegister::RegNum)cg->getGlobalRegister(highGlobalRegNum);
         } else if (globalReg->getKind() == TR_FPR) {
             realRegNum = (TR::RealRegister::RegNum)(cg->getGlobalRegister(globalRegNum));
-
-            // Find the global register that has been allocated in this XMMR, if any.
-            //
-            TR::Register *xmmGlobalReg = cg->machine()->getXMMGlobalRegister(realRegNum - TR::RealRegister::FirstXMMR);
-            if (xmmGlobalReg)
-                globalReg = xmmGlobalReg;
         } else {
             TR_ASSERT_FATAL_WITH_NODE(node, false, "invalid global register kind %d, reg=%p", globalReg->getKind(),
                 globalReg);
@@ -243,7 +237,6 @@ OMR::X86::RegisterDependencyConditions::RegisterDependencyConditions(TR::Node *n
         } else if (globalReg->getKind() == TR_FPR || globalReg->getKind() == TR_VRF) {
             addPreCondition(globalReg, realRegNum, cg);
             addPostCondition(globalReg, realRegNum, cg);
-            cg->machine()->setXMMGlobalRegister(realRegNum - TR::RealRegister::FirstXMMR, globalReg);
         }
 
         // If the register dependency isn't actually used

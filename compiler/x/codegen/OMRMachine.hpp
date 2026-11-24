@@ -124,8 +124,6 @@ protected:
     TR::RealRegister::RegNum _lastAssignableVMR;
     uint8_t _numAssignableVMRs;
 
-    TR::Register **_xmmGlobalRegisters;
-
     List<TR::Register> *_spilledRegistersList;
 
     TR::SymbolReference *_dummyLocal[TR::NumAllTypes];
@@ -296,12 +294,6 @@ public:
     uint8_t fpGetNumberOfLiveFPRs() { return 0; }
 
     uint8_t fpGetNumberOfLiveXMMRs() { return 0; }
-
-    TR::Register *getXMMGlobalRegister(int32_t regNum) { return _xmmGlobalRegisters[regNum]; }
-
-    void setXMMGlobalRegister(int32_t regNum, TR::Register *reg) { _xmmGlobalRegisters[regNum] = reg; }
-
-    void resetXMMGlobalRegisters();
 
     OMR_FINAL TR_Debug *getDebug();
 

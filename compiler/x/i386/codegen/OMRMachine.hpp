@@ -56,14 +56,12 @@ class OMR_EXTENSIBLE Machine : public OMR::X86::Machine {
     enum {
         IA32_NUM_GPR = 8,
         IA32_NUM_FPR = 8,
-        IA32_NUM_XMMR = 8,
         IA32_MAX_GLOBAL_GPRS = 7,
         IA32_MAX_8BIT_GLOBAL_GPRS = 4,
         IA32_MAX_GLOBAL_FPRS = 8,
     };
 
     TR::Register *_registerAssociationsStorage[TR::RealRegister::NumRegisters];
-    TR::Register *_xmmGlobalRegisterStorage[IA32_NUM_XMMR];
     uint32_t _globalRegisterNumberToRealRegisterMapStorage[IA32_MAX_GLOBAL_GPRS + IA32_MAX_GLOBAL_FPRS];
 
 public:

@@ -66,7 +66,6 @@ TR::Register *OMR::X86::TreeEvaluator::SIMDRegStoreEvaluator(TR::Node *node, TR:
 {
     TR::Node *child = node->getFirstChild();
     TR::Register *globalReg = cg->evaluate(child);
-    cg->machine()->setXMMGlobalRegister(node->getGlobalRegisterNumber() - cg->machine()->getNumGlobalGPRs(), globalReg);
     cg->decReferenceCount(child);
     return globalReg;
 }
