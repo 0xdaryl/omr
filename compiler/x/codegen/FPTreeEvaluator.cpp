@@ -806,15 +806,11 @@ TR::Register *OMR::X86::TreeEvaluator::fpConvertToLong(TR::Node *node, TR::Symbo
         if (cg->comp()->target().cpu.supportsFeature(OMR_FEATURE_X86_SSE3)) {
             Inst_Mem(OP::FLSTTPMem, node, convertedLongMR, cg);
         } else {
-            int16_t fpcw = comp->getJittedMethodSymbol()->usesSinglePrecisionMode() ? SINGLE_PRECISION_ROUND_TO_ZERO
-                                                                                    : DOUBLE_PRECISION_ROUND_TO_ZERO;
-            Inst_Mem(OP::LDCWMem, node, MRef_const(cg->findOrCreate2ByteConstant(node, fpcw), cg), cg);
+            Inst_Mem(OP::LDCWMem, node,
+                MRef_const(cg->findOrCreate2ByteConstant(node, DOUBLE_PRECISION_ROUND_TO_ZERO), cg), cg);
             Inst_Mem(OP::FLSTPMem, node, convertedLongMR, cg);
-
-            fpcw = comp->getJittedMethodSymbol()->usesSinglePrecisionMode() ? SINGLE_PRECISION_ROUND_TO_NEAREST
-                                                                            : DOUBLE_PRECISION_ROUND_TO_NEAREST;
-
-            Inst_Mem(OP::LDCWMem, node, MRef_const(cg->findOrCreate2ByteConstant(node, fpcw), cg), cg);
+            Inst_Mem(OP::LDCWMem, node,
+                MRef_const(cg->findOrCreate2ByteConstant(node, DOUBLE_PRECISION_ROUND_TO_NEAREST), cg), cg);
         }
 
         // WARNING:

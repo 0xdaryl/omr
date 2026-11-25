@@ -2160,30 +2160,6 @@ uint32_t OMR::ResolvedMethodSymbol::setObjectTempSlots(uint32_t s)
     return (_objectTempSlots = s);
 }
 
-bool OMR::ResolvedMethodSymbol::containsOnlySinglePrecision()
-{
-    TR_ASSERT(self()->isJittedMethod(), "Should have been created as a jitted method.");
-    return _methodFlags.testAny(OnlySinglePrecision);
-}
-
-void OMR::ResolvedMethodSymbol::setContainsOnlySinglePrecision(bool b)
-{
-    TR_ASSERT(self()->isJittedMethod(), "Should have been created as a jitted method.");
-    _methodFlags.set(OnlySinglePrecision, b);
-}
-
-bool OMR::ResolvedMethodSymbol::usesSinglePrecisionMode()
-{
-    TR_ASSERT(self()->isJittedMethod(), "Should have been created as a jitted method.");
-    return _methodFlags.testAny(SinglePrecisionMode);
-}
-
-void OMR::ResolvedMethodSymbol::setUsesSinglePrecisionMode(bool b)
-{
-    TR_ASSERT(self()->isJittedMethod(), "Should have been created as a jitted method.");
-    _methodFlags.set(SinglePrecisionMode, b);
-}
-
 bool OMR::ResolvedMethodSymbol::isParmVariant(TR::ParameterSymbol *parmSymbol)
 {
     if (_variantParms == NULL)

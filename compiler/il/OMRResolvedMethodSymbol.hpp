@@ -502,12 +502,6 @@ public:
     uint32_t getObjectTempSlots();
     uint32_t setObjectTempSlots(uint32_t s);
 
-    bool containsOnlySinglePrecision();
-    void setContainsOnlySinglePrecision(bool b);
-
-    bool usesSinglePrecisionMode();
-    void setUsesSinglePrecisionMode(bool b);
-
 private:
     uint32_t _localMappingCursor;
     uint32_t _prologuePushSlots;

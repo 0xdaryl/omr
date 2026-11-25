@@ -2245,10 +2245,6 @@ TR::Register *OMR::X86::I386::TreeEvaluator::integerPairReturnEvaluator(TR::Node
     // Restore the default FPCW if it has been forced to single precision mode.
     //
     TR::Compilation *comp = cg->comp();
-    if (cg->enableSinglePrecisionMethods() && comp->getJittedMethodSymbol()->usesSinglePrecisionMode()) {
-        Inst_Mem(OP::LDCWMem, node,
-            MRef_const(cg->findOrCreate2ByteConstant(node, DOUBLE_PRECISION_ROUND_TO_NEAREST), cg), cg);
-    }
 
     TR::Node *firstChild = node->getFirstChild();
     TR::Register *returnRegister = cg->evaluate(firstChild);

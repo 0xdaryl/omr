@@ -1087,13 +1087,6 @@ TR::Register *OMR::X86::TreeEvaluator::integerReturnEvaluator(TR::Node *node, TR
 {
     TR::Compilation *comp = cg->comp();
 
-    // Restore the default FPCW if it has been forced to single precision mode.
-    //
-    if (cg->enableSinglePrecisionMethods() && comp->getJittedMethodSymbol()->usesSinglePrecisionMode()) {
-        Inst_Mem(OP::LDCWMem, node,
-            MRef_const(cg->findOrCreate2ByteConstant(node, DOUBLE_PRECISION_ROUND_TO_NEAREST), cg), cg);
-    }
-
     TR::Node *firstChild = node->getFirstChild();
     TR::Register *returnRegister = cg->evaluate(firstChild);
     const TR::X86LinkageProperties &linkageProperties = cg->getProperties();
@@ -1142,13 +1135,6 @@ TR::Register *OMR::X86::TreeEvaluator::integerReturnEvaluator(TR::Node *node, TR
 TR::Register *OMR::X86::TreeEvaluator::returnEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
     TR::Compilation *comp = cg->comp();
-
-    // Restore the default FPCW if it has been forced to single precision mode.
-    //
-    if (cg->enableSinglePrecisionMethods() && comp->getJittedMethodSymbol()->usesSinglePrecisionMode()) {
-        Inst_Mem(OP::LDCWMem, node,
-            MRef_const(cg->findOrCreate2ByteConstant(node, DOUBLE_PRECISION_ROUND_TO_NEAREST), cg), cg);
-    }
 
     if (cg->getProperties().getCallerCleanup()) {
         Inst0(OP::RET, node, cg);

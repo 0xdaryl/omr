@@ -409,8 +409,6 @@ void OMR::X86::CodeGenerator::initializeX86(TR::Compilation *comp)
     self()->setEnableRegisterWeights();
     self()->setEnableRegisterInterferences();
 
-    self()->setEnableSinglePrecisionMethods();
-
     if (!debug("disableRefinedAliasSets"))
         self()->setEnableRefinedAliasSets();
 
@@ -634,8 +632,7 @@ void OMR::X86::CodeGenerator::beginInstructionSelection()
         if (getAppendInstruction())
             _returnTypeInfoInstruction = Inst_Imm(OP::DDImm4, startNode, 0, self());
         else
-            _returnTypeInfoInstruction
-                = new (self()->trHeapMemory()) TR::X86ImmInstruction((TR::Instruction *)NULL, OP::DDImm4, 0, self());
+            _returnTypeInfoInstruction = Inst_Imm(NULL, OP::DDImm4, 0, self());
     }
 
     if (methodSymbol->getLinkageConvention() == TR_System && !_returnTypeInfoInstruction) {
@@ -643,22 +640,13 @@ void OMR::X86::CodeGenerator::beginInstructionSelection()
         if (getAppendInstruction())
             _returnTypeInfoInstruction = Inst_Imm(OP::DDImm4, startNode, 0, self());
         else
-            _returnTypeInfoInstruction
-                = new (self()->trHeapMemory()) TR::X86ImmInstruction((TR::Instruction *)NULL, OP::DDImm4, 0, self());
+            _returnTypeInfoInstruction = Inst_Imm(NULL, OP::DDImm4, 0, self());
     }
 
     if (getAppendInstruction())
         Inst0(OP::proc, startNode, self());
     else
-        new (self()->trHeapMemory()) TR::Instruction(OP::proc, (TR::Instruction *)NULL, self());
-
-    // Set the default FPCW to single precision mode if we are allowed to.
-    //
-    if (self()->enableSinglePrecisionMethods() && comp->getJittedMethodSymbol()->usesSinglePrecisionMode()) {
-        Inst_Mem(OP::LDCWMem, startNode,
-            MRef_const(self()->findOrCreate2ByteConstant(startNode, SINGLE_PRECISION_ROUND_TO_NEAREST), self()),
-            self());
-    }
+        Inst0(OP::proc, NULL, self());
 }
 
 void OMR::X86::CodeGenerator::endInstructionSelection()
@@ -669,18 +657,6 @@ void OMR::X86::CodeGenerator::endInstructionSelection()
 
         // Note: this will get clobbered again in code generation on AMD64
         _returnTypeInfoInstruction->setSourceImmediate(returnInfo);
-    }
-
-    // Reset the FPCW in the dummy finally block.
-    //
-    if (self()->enableSinglePrecisionMethods() && comp->getJittedMethodSymbol()->usesSinglePrecisionMode()) {
-        TR_ASSERT(self()->getLastCatchAppendInstruction(),
-            "endInstructionSelection() ==> Could not find the dummy finally block!\n");
-        Inst_Mem(self()->getLastCatchAppendInstruction(), OP::LDCWMem,
-            MRef_const(self()->findOrCreate2ByteConstant(self()->getLastCatchAppendInstruction()->getNode(),
-                           DOUBLE_PRECISION_ROUND_TO_NEAREST),
-                self()),
-            self());
     }
 }
 
