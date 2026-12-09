@@ -2173,13 +2173,14 @@ static TR::Register *l2fd(TR::Node *node, TR::RealRegister *target, OP::Mnemonic
 
 TR::Register *OMR::X86::AMD64::TreeEvaluator::l2fEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
-    return l2fd(node, toRealRegister(cg->allocateSinglePrecisionRegister(TR_FPR)), OP::CVTSI2SSRegMem8,
+    return l2fd(node, toRealRegister(cg->allocateScalarDoublePrecisionRegister()), OP::CVTSI2SSRegMem8,
         OP::CVTSI2SSRegReg8, cg);
 }
 
 TR::Register *OMR::X86::AMD64::TreeEvaluator::l2dEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
-    return l2fd(node, toRealRegister(cg->allocateRegister(TR_FPR)), OP::CVTSI2SDRegMem8, OP::CVTSI2SDRegReg8, cg);
+    return l2fd(node, toRealRegister(cg->allocateScalarDoublePrecisionRegister()), OP::CVTSI2SDRegMem8,
+        OP::CVTSI2SDRegReg8, cg);
 }
 
 TR::Register *OMR::X86::AMD64::TreeEvaluator::lbits2dEvaluator(TR::Node *node, TR::CodeGenerator *cg)
@@ -2187,7 +2188,7 @@ TR::Register *OMR::X86::AMD64::TreeEvaluator::lbits2dEvaluator(TR::Node *node, T
     // TODO:AMD64: Peepholing
     TR::Node *child = node->getFirstChild();
     TR::Register *sreg = cg->evaluate(child);
-    TR::Register *treg = cg->allocateRegister(TR_FPR);
+    TR::Register *treg = cg->allocateScalarDoublePrecisionRegister();
     Inst_RegReg(OP::MOVQRegReg8, node, treg, sreg, cg);
     node->setRegister(treg);
     cg->decReferenceCount(child);

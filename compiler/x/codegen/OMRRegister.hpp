@@ -153,18 +153,27 @@ public:
      */
     virtual bool encodeWithREXPrefix() { return false; }
 
+    int32_t getVRFLengthInBytes() { return _vrfLength; }
+
+    void setVRFLengthInBytes(int32_t vl) { _vrfLength = vl; }
+
+    bool isScalarSinglePrecision() { return _vrfLength == 4; }
+
+    bool isScalarDoublePrecision() { return _vrfLength == 8; }
+
 private:
     enum {
-        // AVAILABLE                  = 0x0002,
-        // AVAILABLE                  = 0x0004,
-        NeedsLazyClobbering
-            = 0x0800, // X86 service releases only (well, originally the intent): node refcount = 1 is not enough to
-                      // determine that this can be clobbered; must also check register node count
-        UpperBitsAreZero = 0x2000, // AMD64 many 32bit operations clear the upper bits
+        // clang-format off
+        // AVAILABLE            = 0x0002,
+        // AVAILABLE            = 0x0004,
+        NeedsLazyClobbering     = 0x0800, // X86 service releases only (well, originally the intent): node refcount = 1 is not enough to
+                                          // determine that this can be clobbered; must also check register node count
+        UpperBitsAreZero        = 0x2000, // AMD64 many 32bit operations clear the upper bits
         HasBetterSpillPlacement = 0x0100,
-        SpilledToSecondHalf = 0x4000, // Spilled at an offset starting at the middle of the spill slot
-        IsDiscardable = 0x0020, // Register is currently discardable
-        ByteRegisterAssigned = 0x0200,
+        SpilledToSecondHalf     = 0x4000, // Spilled at an offset starting at the middle of the spill slot
+        IsDiscardable           = 0x0020, // Register is currently discardable
+        ByteRegisterAssigned    = 0x0200,
+        // clang-format on
     };
 
     // Both x and z have this field, but power has own specialization, may move to base
@@ -176,8 +185,15 @@ private:
     // rematerialization information for this register
     TR_RematerializationInfo *_rematerializationInfo;
 
-    // Both x and z have this, but power doesn't, so duplicating in both x and z
-    TR::MemoryReference *_memRef;
+    union {
+        // Memory reference is used for direct memory update instructions, which
+        // do not have vector registers
+        //
+        TR::MemoryReference *_memRef;
+
+        // Vector length if this register is a TR_VRF
+        int32_t _vrfLength;
+    };
 };
 
 }} // namespace OMR::X86

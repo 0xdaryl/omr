@@ -200,9 +200,8 @@ TR::RealRegister *OMR::X86::Machine::findBestFreeGPRegister(TR::Instruction *cur
 
     int32_t numCandidates = 0;
 
-    TR_ASSERT_FATAL((virtReg
-                        && (virtReg->getKind() == TR_GPR || virtReg->getKind() == TR_FPR || virtReg->getKind() == TR_VRF
-                            || virtReg->getKind() == TR_VMR)),
+    TR_ASSERT_FATAL(
+        (virtReg && (virtReg->getKind() == TR_GPR || virtReg->getKind() == TR_VRF || virtReg->getKind() == TR_VMR)),
         "OMR::X86::Machine::findBestFreeGPRegister() ==> Unexpected register kind!");
 
     bool useRegisterAssociations = cg()->enableRegisterAssociations() ? true : false;
@@ -392,9 +391,8 @@ TR::RealRegister *OMR::X86::Machine::freeBestGPRegister(TR::Instruction *current
     // rematerialisation not supported for vector masks
 
     TR_ASSERT_FATAL(virtReg
-            && (virtReg->getKind() == TR_GPR || virtReg->getKind() == TR_FPR || virtReg->getKind() == TR_VRF
-                || virtReg->getKind() == TR_VMR),
-        "OMR::X86::Machine::freeBestGPRegister() ==> expecting to free GPRs, VMRs or XMMRs only!");
+            && (virtReg->getKind() == TR_GPR || virtReg->getKind() == TR_VRF || virtReg->getKind() == TR_VMR),
+        "OMR::X86::Machine::freeBestGPRegister() ==> expecting to free GPRs, VRFs, or VMRs only!");
 
     switch (requestedRegSize) {
         case TR_ByteReg:
@@ -739,26 +737,15 @@ done:
             containsInternalPointer = true;
 
         TR_BackingStore *location = NULL;
-        int32_t offset = 0;
-        if ((bestRegister->getKind() == TR_FPR)) {
+
+        if ((bestRegister->getKind() == TR_VRF)) {
             if (bestRegister->getBackingStorage()) {
                 // If there is backing storage associated with a register, it means the
                 // backing store wasn't returned to the free list and it can be used.
                 //
                 location = bestRegister->getBackingStorage();
             } else {
-                location = cg()->allocateSpill(bestRegister->isSinglePrecision() ? 4 : 8, false, &offset);
-            }
-        } else if ((bestRegister->getKind() == TR_VRF)) {
-            if (bestRegister->getBackingStorage()) {
-                // If there is backing storage associated with a register, it means the
-                // backing store wasn't returned to the free list and it can be used.
-                //
-                location = bestRegister->getBackingStorage();
-            } else {
-                int32_t size = comp->target().cpu.supportsAVX() ? 32 : 16;
-                size = comp->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512F) ? 64 : size;
-                location = cg()->allocateSpill(size, false, &offset);
+                location = cg()->allocateSpill(bestRegister->getVRFLengthInBytes(), false, NULL);
             }
         } else if ((bestRegister->getKind() == TR_VMR)) {
             if (bestRegister->getBackingStorage()) {
@@ -767,7 +754,7 @@ done:
                 //
                 location = bestRegister->getBackingStorage();
             } else {
-                location = cg()->allocateSpill(vmrStoreSize, false, &offset);
+                location = cg()->allocateSpill(vmrStoreSize, false, NULL);
             }
         } else {
             if (containsInternalPointer) {
@@ -792,7 +779,7 @@ done:
                             location, cg()->getDebug()->getName(bestRegister), cg()->getCurrentPathDepth());
                 } else {
                     location = cg()->allocateSpill(static_cast<int32_t>(TR::Compiler->om.sizeofReferenceAddress()),
-                        bestRegister->containsCollectedReference(), &offset);
+                        bestRegister->containsCollectedReference(), NULL);
                     location->setMaxSpillDepth(cg()->getCurrentPathDepth());
                     if (cg()->getDebug())
                         cg()->traceRegisterAssignment("find or create free backing store (%p) for %s with "
@@ -813,26 +800,39 @@ done:
             cg()->getSpilledRegisterList()->push_front(bestRegister);
         }
 
-        TR::MemoryReference *tempMR = MRef_symOff(location->getSymbolReference(), offset, cg());
+        TR::MemoryReference *tempMR = MRef_symOff(location->getSymbolReference(), 0, cg());
         bestRegister->setBackingStorage(location);
-        TR_ASSERT(offset == 0 || offset == 4, "assertion failure");
-        bestRegister->setIsSpilledToSecondHalf(offset > 0);
-
         bestRegister->setAssignedRegister(NULL);
         cg()->getSpilledIntRegisters().push_front(bestRegister);
 
         OP::Mnemonic op;
-        if (bestRegister->getKind() == TR_FPR) {
-            op = bestRegister->isSinglePrecision() ? OP::MOVSSRegMem : cg()->getXMMDoubleLoadOpCode();
-        } else if (bestRegister->getKind() == TR_VRF) {
-            op = comp->target().cpu.supportsAVX() ? OP::VMOVDQUYmmMem : OP::MOVDQURegMem;
-            op = comp->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512F) ? OP::VMOVDQUZmmMem : op;
+
+        if (bestRegister->getKind() == TR_VRF) {
+            switch (bestRegister->getVRFLengthInBytes()) {
+                case 4:
+                    op = OP::MOVSSRegMem;
+                    break;
+                case 8:
+                    op = cg()->getXMMDoubleLoadOpCode();
+                    break;
+                case 16:
+                    op = OP::MOVDQURegMem;
+                    break;
+                case 32:
+                    op = OP::VMOVDQUYmmMem;
+                    break;
+                case 64:
+                    op = OP::VMOVDQUZmmMem;
+                    break;
+                default:
+                    TR_ASSERT_FATAL(0, "Unexpected TR_VRF max allocated size %d", bestRegister->getVRFLengthInBytes());
+            }
         } else if (bestRegister->getKind() == TR_VMR) {
             op = vmrSpillOpcode;
         } else {
             op = OP::LRegMem();
         }
-        instr = new (cg()->trHeapMemory()) TR::X86RegMemInstruction(currentInstruction, op, best, tempMR, cg());
+        instr = Inst_RegMem(currentInstruction, op, best, tempMR, cg());
 
         cg()->traceRegFreed(bestRegister, best);
         cg()->traceRAInstruction(instr);
@@ -904,37 +904,40 @@ TR::RealRegister *OMR::X86::Machine::reverseGPRSpillState(TR::Instruction *curre
         }
     }
 
-    TR::MemoryReference *tempMR
-        = MRef_symOff(location->getSymbolReference(), spilledRegister->isSpilledToSecondHalf() ? 4 : 0, cg());
+    TR::MemoryReference *tempMR = MRef_symOff(location->getSymbolReference(), 0, cg());
     TR::Instruction *instr = NULL;
 
-    if (spilledRegister->getKind() == TR_FPR) {
-        instr = new (cg()->trHeapMemory()) TR::X86MemRegInstruction(currentInstruction,
-            spilledRegister->isSinglePrecision() ? OP::MOVSSMemReg : OP::MOVSDMemReg, tempMR, targetRegister, cg());
+    if (spilledRegister->getKind() == TR_VRF) {
+        OP::Mnemonic movOpCode;
 
-        // Do not add a freed spill slot back onto the free list if the list is locked.
-        // This is to enforce re-use of the same spill slot for a virtual register
-        // while assigning non-linear control flow regions.
-        //
-        cg()->freeSpill(location, spilledRegister->isSinglePrecision() ? 4 : 8,
-            spilledRegister->isSpilledToSecondHalf() ? 4 : 0);
-        if (!cg()->isFreeSpillListLocked()) {
-            spilledRegister->setBackingStorage(NULL);
+        switch (spilledRegister->getVRFLengthInBytes()) {
+            case 4:
+                movOpCode = OP::MOVSSMemReg;
+                break;
+            case 8:
+                movOpCode = OP::MOVSDMemReg;
+                break;
+            case 16:
+                movOpCode = OP::MOVDQUMemReg;
+                break;
+            case 32:
+                movOpCode = OP::VMOVDQUMemYmm;
+                break;
+            case 64:
+                movOpCode = OP::VMOVDQUMemZmm;
+                break;
+            default:
+                TR_ASSERT_FATAL(0, "Unexpected TR_VRF max allocated size %d", spilledRegister->getVRFLengthInBytes());
         }
-    } else if (spilledRegister->getKind() == TR_VRF) {
-        OP::Mnemonic movOpcode;
-        movOpcode = comp->target().cpu.supportsAVX() ? OP::VMOVDQUMemYmm : OP::MOVDQUMemReg;
-        movOpcode = comp->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512F) ? OP::VMOVDQUMemZmm : movOpcode;
-        instr = new (cg()->trHeapMemory())
-            TR::X86MemRegInstruction(currentInstruction, movOpcode, tempMR, targetRegister, cg());
+
+        instr = Inst_MemReg(currentInstruction, movOpCode, tempMR, targetRegister, cg());
+
+        cg()->freeSpill(location, spilledRegister->getVRFLengthInBytes(), 0);
 
         // Do not add a freed spill slot back onto the free list if the list is locked.
         // This is to enforce re-use of the same spill slot for a virtual register
         // while assigning non-linear control flow regions.
         //
-        int32_t size = comp->target().cpu.supportsAVX() ? 32 : 16;
-        size = comp->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512F) ? 64 : size;
-        cg()->freeSpill(location, size, 0);
         if (!cg()->isFreeSpillListLocked()) {
             spilledRegister->setBackingStorage(NULL);
         }
@@ -947,8 +950,7 @@ TR::RealRegister *OMR::X86::Machine::reverseGPRSpillState(TR::Instruction *curre
             spillSize = 8;
         }
 
-        instr = new (cg()->trHeapMemory())
-            TR::X86MemRegInstruction(currentInstruction, opcode, tempMR, targetRegister, cg());
+        instr = Inst_MemReg(currentInstruction, opcode, tempMR, targetRegister, cg());
 
         // Do not add a freed spill slot back onto the free list if the list is locked.
         // This is to enforce re-use of the same spill slot for a virtual register
@@ -956,14 +958,14 @@ TR::RealRegister *OMR::X86::Machine::reverseGPRSpillState(TR::Instruction *curre
         //
         cg()->freeSpill(location, spillSize, 0);
     } else {
-        instr = new (cg()->trHeapMemory())
-            TR::X86MemRegInstruction(currentInstruction, OP::SMemReg(), tempMR, targetRegister, cg());
+        instr = Inst_MemReg(currentInstruction, OP::SMemReg(), tempMR, targetRegister, cg());
+
         // Do not add a freed spill slot back onto the free list if the list is locked.
         // This is to enforce re-use of the same spill slot for a virtual register
         // while assigning non-linear control flow regions.
         //
-        cg()->freeSpill(location, static_cast<int32_t>(TR::Compiler->om.sizeofReferenceAddress()),
-            spilledRegister->isSpilledToSecondHalf() ? 4 : 0);
+        cg()->freeSpill(location, static_cast<int32_t>(TR::Compiler->om.sizeofReferenceAddress()), 0);
+
         if (!cg()->isFreeSpillListLocked()) {
             spilledRegister->setBackingStorage(NULL);
         }
@@ -1071,9 +1073,10 @@ void OMR::X86::Machine::coerceGPRegisterAssignment(TR::Instruction *currentInstr
     virtualRegister->setAssignedAsByteRegister(false);
 }
 
-void OMR::X86::Machine::coerceXMMRegisterAssignment(TR::Instruction *currentInstruction, TR::Register *virtualRegister,
+void OMR::X86::Machine::coerceVRFRegisterAssignment(TR::Instruction *currentInstruction, TR::Register *virtualRegister,
     TR::RealRegister::RegNum regNum, bool coerceToSatisfyRegDeps)
 {
+    TR_ASSERT_FATAL(virtualRegister->getKind() == TR_VRF, "Expecting TR_VRFs only");
     TR::Compilation *comp = cg()->comp();
 
     TR::RealRegister *targetRegister = _registerFile[regNum];
@@ -1087,20 +1090,29 @@ void OMR::X86::Machine::coerceXMMRegisterAssignment(TR::Instruction *currentInst
                 self()->reverseGPRSpillState(currentInstruction, virtualRegister, targetRegister);
             }
         } else {
-            if (virtualRegister->getKind() == TR_VRF) {
-                OP::Mnemonic movOpcode;
-                movOpcode = comp->target().cpu.supportsAVX() ? OP::VMOVDQUYmmYmm : OP::MOVDQURegReg;
-                movOpcode = comp->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512F) ? OP::VMOVDQUZmmZmm : movOpcode;
-
-                instr = new (cg()->trHeapMemory()) TR::X86RegRegInstruction(currentInstruction, movOpcode,
-                    currentAssignedRegister, targetRegister, cg());
-            } else if (virtualRegister->isSinglePrecision()) {
-                instr = new (cg()->trHeapMemory()) TR::X86RegRegInstruction(currentInstruction, OP::MOVAPSRegReg,
-                    currentAssignedRegister, targetRegister, cg());
-            } else {
-                instr = new (cg()->trHeapMemory()) TR::X86RegRegInstruction(currentInstruction, OP::MOVAPDRegReg,
-                    currentAssignedRegister, targetRegister, cg());
+            OP::Mnemonic movOpCode;
+            switch (virtualRegister->getVRFLengthInBytes()) {
+                case 4:
+                    movOpCode = OP::MOVAPSRegReg;
+                    break;
+                case 8:
+                    movOpCode = OP::MOVAPDRegReg;
+                    break;
+                case 16:
+                    movOpCode = OP::MOVDQURegReg;
+                    break;
+                case 32:
+                    movOpCode = OP::VMOVDQUYmmYmm;
+                    break;
+                case 64:
+                    movOpCode = OP::VMOVDQUZmmZmm;
+                    break;
+                default:
+                    TR_ASSERT_FATAL(false, "Unexpected max allocated size");
             }
+
+            instr = Inst_RegReg(currentInstruction, movOpCode, currentAssignedRegister, targetRegister, cg());
+
             currentAssignedRegister->setState(TR::RealRegister::Free);
             currentAssignedRegister->setAssignedRegister(NULL);
         }
@@ -1114,27 +1126,36 @@ void OMR::X86::Machine::coerceXMMRegisterAssignment(TR::Instruction *currentInst
 
         cg()->setRegisterAssignmentFlag(TR_IndirectCoercion);
         if (currentAssignedRegister != NULL) {
-            // Exchange the contents of two XMM registers without an XCHG instruction.
+            // Exchange the contents of two TR_VRF registers
             //
-            OP::Mnemonic xchgOp = OP::bad;
-            if (virtualRegister->getKind() == TR_FPR && virtualRegister->isSinglePrecision()) {
-                xchgOp = OP::XORPSRegReg;
-            } else if (virtualRegister->getKind() == TR_VRF) {
-                xchgOp = comp->target().cpu.supportsAVX() ? OP::VXORPDYmmYmm : OP::XORPDRegReg;
-                xchgOp = comp->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512F) ? OP::VPXORDZmmZmm : xchgOp;
-            } else {
-                xchgOp = OP::XORPDRegReg;
+            OP::Mnemonic xchgOpCode = OP::bad;
+
+            switch (virtualRegister->getVRFLengthInBytes()) {
+                case 4:
+                    xchgOpCode = OP::XORPSRegReg;
+                    break;
+                case 8:
+                    xchgOpCode = OP::XORPDRegReg;
+                    break;
+                case 16:
+                    xchgOpCode = OP::XORPDRegReg;
+                    break;
+                case 32:
+                    xchgOpCode = OP::VXORPDYmmYmm;
+                    break;
+                case 64:
+                    xchgOpCode = OP::VPXORDZmmZmm;
+                    break;
+                default:
+                    TR_ASSERT_FATAL(false, "Unexpected max allocated size");
             }
 
             cg()->traceRegAssigned(currentTargetVirtual, currentAssignedRegister);
-            instr = new (cg()->trHeapMemory())
-                TR::X86RegRegInstruction(currentInstruction, xchgOp, currentAssignedRegister, targetRegister, cg());
+            instr = Inst_RegReg(currentInstruction, xchgOpCode, currentAssignedRegister, targetRegister, cg());
             cg()->traceRAInstruction(instr);
-            instr = new (cg()->trHeapMemory())
-                TR::X86RegRegInstruction(currentInstruction, xchgOp, targetRegister, currentAssignedRegister, cg());
+            instr = Inst_RegReg(currentInstruction, xchgOpCode, targetRegister, currentAssignedRegister, cg());
             cg()->traceRAInstruction(instr);
-            instr = new (cg()->trHeapMemory())
-                TR::X86RegRegInstruction(currentInstruction, xchgOp, currentAssignedRegister, targetRegister, cg());
+            instr = Inst_RegReg(currentInstruction, xchgOpCode, currentAssignedRegister, targetRegister, cg());
             cg()->traceRAInstruction(instr);
             currentAssignedRegister->setState(TR::RealRegister::Blocked);
             currentAssignedRegister->setAssignedRegister(currentTargetVirtual);
@@ -1155,20 +1176,29 @@ void OMR::X86::Machine::coerceXMMRegisterAssignment(TR::Instruction *currentInst
             }
 
             if (targetRegister != candidate) {
-                if (virtualRegister->getKind() == TR_VRF) {
-                    OP::Mnemonic movOpcode;
-                    movOpcode = comp->target().cpu.supportsAVX() ? OP::VMOVDQUYmmYmm : OP::MOVDQURegReg;
-                    movOpcode
-                        = comp->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512F) ? OP::VMOVDQUZmmZmm : movOpcode;
-                    instr = new (cg()->trHeapMemory())
-                        TR::X86RegRegInstruction(currentInstruction, movOpcode, targetRegister, candidate, cg());
-                } else if (currentTargetVirtual->isSinglePrecision()) {
-                    instr = new (cg()->trHeapMemory())
-                        TR::X86RegRegInstruction(currentInstruction, OP::MOVAPSRegReg, targetRegister, candidate, cg());
-                } else {
-                    instr = new (cg()->trHeapMemory())
-                        TR::X86RegRegInstruction(currentInstruction, OP::MOVAPDRegReg, targetRegister, candidate, cg());
+                OP::Mnemonic movOpCode;
+                switch (virtualRegister->getVRFLengthInBytes()) {
+                    case 4:
+                        movOpCode = OP::MOVAPSRegReg;
+                        break;
+                    case 8:
+                        movOpCode = OP::MOVAPDRegReg;
+                        break;
+                    case 16:
+                        movOpCode = OP::MOVDQURegReg;
+                        break;
+                    case 32:
+                        movOpCode = OP::VMOVDQUYmmYmm;
+                        break;
+                    case 64:
+                        movOpCode = OP::VMOVDQUZmmZmm;
+                        break;
+                    default:
+                        TR_ASSERT_FATAL(false, "Unexpected max allocated size");
                 }
+
+                instr = Inst_RegReg(currentInstruction, movOpCode, targetRegister, candidate, cg());
+
                 candidate->setState(TR::RealRegister::Blocked);
                 candidate->setAssignedRegister(currentTargetVirtual);
                 currentTargetVirtual->setAssignedRegister(candidate);
@@ -1191,25 +1221,34 @@ void OMR::X86::Machine::coerceXMMRegisterAssignment(TR::Instruction *currentInst
 
         cg()->setRegisterAssignmentFlag(TR_IndirectCoercion);
         if (currentAssignedRegister != NULL) {
-            OP::Mnemonic xchgOp = OP::bad;
-            if (virtualRegister->getKind() == TR_FPR && virtualRegister->isSinglePrecision()) {
-                xchgOp = OP::XORPSRegReg;
-            } else if (virtualRegister->getKind() == TR_VRF) {
-                xchgOp = comp->target().cpu.supportsAVX() ? OP::VXORPDYmmYmm : OP::XORPDRegReg;
-                xchgOp = comp->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512F) ? OP::VPXORDZmmZmm : xchgOp;
-            } else {
-                xchgOp = OP::XORPDRegReg;
+            OP::Mnemonic xchgOpCode = OP::bad;
+
+            switch (virtualRegister->getVRFLengthInBytes()) {
+                case 4:
+                    xchgOpCode = OP::XORPSRegReg;
+                    break;
+                case 8:
+                    xchgOpCode = OP::XORPDRegReg;
+                    break;
+                case 16:
+                    xchgOpCode = OP::XORPDRegReg;
+                    break;
+                case 32:
+                    xchgOpCode = OP::VXORPDYmmYmm;
+                    break;
+                case 64:
+                    xchgOpCode = OP::VPXORDZmmZmm;
+                    break;
+                default:
+                    TR_ASSERT_FATAL(false, "Unexpected max allocated size %d", virtualRegister->getVRFLengthInBytes());
             }
 
             cg()->traceRegAssigned(currentTargetVirtual, currentAssignedRegister);
-            instr = new (cg()->trHeapMemory())
-                TR::X86RegRegInstruction(currentInstruction, xchgOp, currentAssignedRegister, targetRegister, cg());
+            instr = Inst_RegReg(currentInstruction, xchgOpCode, currentAssignedRegister, targetRegister, cg());
             cg()->traceRAInstruction(instr);
-            instr = new (cg()->trHeapMemory())
-                TR::X86RegRegInstruction(currentInstruction, xchgOp, targetRegister, currentAssignedRegister, cg());
+            instr = Inst_RegReg(currentInstruction, xchgOpCode, targetRegister, currentAssignedRegister, cg());
             cg()->traceRAInstruction(instr);
-            instr = new (cg()->trHeapMemory())
-                TR::X86RegRegInstruction(currentInstruction, xchgOp, currentAssignedRegister, targetRegister, cg());
+            instr = Inst_RegReg(currentInstruction, xchgOpCode, currentAssignedRegister, targetRegister, cg());
             cg()->traceRAInstruction(instr);
             currentAssignedRegister->setState(TR::RealRegister::Assigned, currentTargetVirtual->isPlaceholderReg());
             currentAssignedRegister->setAssignedRegister(currentTargetVirtual);
@@ -1229,20 +1268,29 @@ void OMR::X86::Machine::coerceXMMRegisterAssignment(TR::Instruction *currentInst
             }
 
             if (targetRegister != candidate) {
-                if (virtualRegister->getKind() == TR_VRF) {
-                    OP::Mnemonic movOpcode;
-                    movOpcode = comp->target().cpu.supportsAVX() ? OP::VMOVDQUYmmYmm : OP::MOVDQURegReg;
-                    movOpcode
-                        = comp->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512F) ? OP::VMOVDQUZmmZmm : movOpcode;
-                    instr = new (cg()->trHeapMemory())
-                        TR::X86RegRegInstruction(currentInstruction, movOpcode, targetRegister, candidate, cg());
-                } else if (currentTargetVirtual->isSinglePrecision()) {
-                    instr = new (cg()->trHeapMemory())
-                        TR::X86RegRegInstruction(currentInstruction, OP::MOVAPSRegReg, targetRegister, candidate, cg());
-                } else {
-                    instr = new (cg()->trHeapMemory())
-                        TR::X86RegRegInstruction(currentInstruction, OP::MOVAPDRegReg, targetRegister, candidate, cg());
+                OP::Mnemonic movOpCode;
+                switch (virtualRegister->getVRFLengthInBytes()) {
+                    case 4:
+                        movOpCode = OP::MOVAPSRegReg;
+                        break;
+                    case 8:
+                        movOpCode = OP::MOVAPDRegReg;
+                        break;
+                    case 16:
+                        movOpCode = OP::MOVDQURegReg;
+                        break;
+                    case 32:
+                        movOpCode = OP::VMOVDQUYmmYmm;
+                        break;
+                    case 64:
+                        movOpCode = OP::VMOVDQUZmmZmm;
+                        break;
+                    default:
+                        TR_ASSERT_FATAL(false, "Unexpected max allocated size %d", virtualRegister->getVRFLengthInBytes());
                 }
+
+                instr = Inst_RegReg(currentInstruction, movOpCode, targetRegister, candidate, cg());
+
                 candidate->setState(TR::RealRegister::Assigned, currentTargetVirtual->isPlaceholderReg());
                 candidate->setAssignedRegister(currentTargetVirtual);
                 currentTargetVirtual->setAssignedRegister(candidate);
@@ -1508,7 +1556,7 @@ void OMR::X86::Machine::initializeRegisterFile(const struct TR::X86LinkageProper
     // Other register kinds
     //
     for (reg = getFirstXMMR(); reg <= getLastXMMR(); reg++) {
-        _registerFile[reg] = new (cg()->trHeapMemory()) TR::RealRegister(TR_FPR,
+        _registerFile[reg] = new (cg()->trHeapMemory()) TR::RealRegister(TR_VRF,
             properties.isPreservedRegister((TR::RealRegister::RegNum)reg) ? PRESERVED_WEIGHT : NONPRESERVED_WEIGHT,
             TR::RealRegister::Free, (TR::RealRegister::RegNum)reg,
             TR::RealRegister::xmmrMask((TR::RealRegister::RegNum)reg), cg());
@@ -1557,7 +1605,7 @@ TR::RegisterDependencyConditions *OMR::X86::Machine::createDepCondForLiveGPRs()
                 || realReg->getState() == TR::RealRegister::Blocked) {
                 TR::Register *virtReg;
                 if (realReg->getState() == TR::RealRegister::Free) {
-                    virtReg = cg()->allocateRegister(i <= getLastAssignableGPR() ? TR_GPR : TR_FPR);
+                    virtReg = (i <= getLastAssignableGPR()) ? cg()->allocateRegister() : cg()->allocateVectorRegister();
                     virtReg->setPlaceholderReg();
                 } else {
                     virtReg = realReg->getAssignedRegister();
@@ -1584,11 +1632,10 @@ TR::RegisterDependencyConditions *OMR::X86::Machine::createCondForLiveAndSpilled
     // it is space conscious.
     //
     int32_t endReg = getLastAssignableGPR();
-    TR_LiveRegisters *liveFPRs = cg()->getLiveRegisters(TR_FPR);
     TR_LiveRegisters *liveVRFs = cg()->getLiveRegisters(TR_VRF);
-    if ((liveFPRs && liveFPRs->getNumberOfLiveRegisters() > 0)
-        || (liveVRFs && liveVRFs->getNumberOfLiveRegisters() > 0))
+    if (liveVRFs && liveVRFs->getNumberOfLiveRegisters() > 0)
         endReg = getLastXMMR();
+
     for (i = getFirstGPR(); i <= endReg; i = ((i == getLastAssignableGPR()) ? getFirstXMMR() : i + 1)) {
         TR::RealRegister *realReg = getRealRegister((TR::RealRegister::RegNum)i);
         TR_ASSERT(realReg->getState() == TR::RealRegister::Assigned || realReg->getState() == TR::RealRegister::Free
@@ -1989,19 +2036,13 @@ void OMR::X86::Machine::disassociateUnspilledBackingStorage()
 
             if (location) {
                 int32_t size = -1;
-                if (virtReg->getKind() == TR_FPR) {
-                    if (virtReg->isSinglePrecision()) {
-                        size = 4;
-                    } else {
-                        size = 8;
-                    }
-                } else if (virtReg->getKind() == TR_VRF) {
-                    size = comp->target().cpu.supportsAVX() ? 32 : 16;
-                    size = comp->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512F) ? 64 : size;
+
+                if (virtReg->getKind() == TR_VRF) {
+                    size = virtReg->getVRFLengthInBytes();
                 } else {
                     size = static_cast<int32_t>(TR::Compiler->om.sizeofReferenceAddress());
                 }
-                cg()->freeSpill(location, size, virtReg->isSpilledToSecondHalf() ? 4 : 0);
+                cg()->freeSpill(location, size, 0);
                 virtReg->setBackingStorage(NULL);
 
                 logprintf(comp->getOption(TR_TraceNonLinearRegisterAssigner), comp->log(),

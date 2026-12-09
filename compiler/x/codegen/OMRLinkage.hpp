@@ -202,7 +202,7 @@ public:
         switch (reg->getKind()) {
             case TR_GPR:
                 return OMR::X86::Linkage::getTargetFromComp().is64Bit() ? Int8 : Int4;
-            case TR_FPR:
+            case TR_VRF:
                 return Float8;
             default:
                 TR_ASSERT(0, "unsupported register kind");

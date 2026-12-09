@@ -27,7 +27,7 @@ TR_RegisterMask OMR::X86::RealRegister::getAvailableRegistersMask(TR_RegisterKin
 {
     if (rk == TR_GPR)
         return TR::RealRegister::AvailableGPRMask;
-    else if (rk == TR_FPR || rk == TR_VRF)
+    else if (rk == TR_VRF)
         return TR::RealRegister::AvailableXMMRMask;
     else // MMX: not used
         return 0;
@@ -37,7 +37,7 @@ TR::RealRegister::RegMask OMR::X86::RealRegister::getRealRegisterMask(TR_Registe
 {
     if (rk == TR_GPR)
         return TR::RealRegister::gprMask(idx);
-    else if (rk == TR_FPR || rk == TR_VRF)
+    else if (rk == TR_VRF)
         return TR::RealRegister::xmmrMask(idx);
     else if (rk == TR_VMR)
         return TR::RealRegister::vectorMaskMask(idx);

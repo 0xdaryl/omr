@@ -2131,14 +2131,14 @@ TR::Register *OMR::X86::I386::TreeEvaluator::lstoreEvaluator(TR::Node *node, TR:
                     // generate: xmm <- stack1
                     TR::MemoryReference *stack = MRef_MRefOff(*stackLow, 0, cg);
                     // Allocate XMM Reg
-                    TR::Register *reg = cg->allocateRegister(TR_FPR);
-                    Inst_RegMem(cg->getXMMDoubleLoadOpCode(), node, reg, stack, cg);
+                    TR::Register *vrfReg = cg->allocateScalarDoublePrecisionRegister();
+                    Inst_RegMem(cg->getXMMDoubleLoadOpCode(), node, vrfReg, stack, cg);
 
                     // generate: lowMR <- xmm
-                    Inst_MemReg(OP::MOVSDMemReg, node, lowMR, reg, cg);
+                    Inst_MemReg(OP::MOVSDMemReg, node, lowMR, vrfReg, cg);
 
                     // Stop using  xmm
-                    cg->stopUsingRegister(reg);
+                    cg->stopUsingRegister(vrfReg);
                 } else {
                     TR_ASSERT_FATAL(cg->comp()->compileRelocatableCode() || cg->comp()->compilePortableCode()
                             || cg->comp()->target().cpu.supportsFeature(OMR_FEATURE_X86_CX8),
@@ -4013,7 +4013,7 @@ TR::Register *OMR::X86::I386::TreeEvaluator::dstoreEvaluator(TR::Node *node, TR:
             cg->stopUsingRegister(tempRegister);
         } else {
             TR::Register *sourceRegister = cg->evaluate(valueChild);
-            TR_ASSERT(!sourceRegister->isSinglePrecision(), "dstore cannot have float operand\n");
+            TR_ASSERT(!sourceRegister->isScalarSinglePrecision(), "dstore cannot have float operand\n");
             instr = Inst_MemReg(OP::MOVSDMemReg, node, storeLowMR, sourceRegister, cg);
         }
 
@@ -4094,34 +4094,34 @@ TR::Register *OMR::X86::I386::TreeEvaluator::performLload(TR::Node *node, TR::Me
             TR_X86ProcessorInfo &p = cg->getX86ProcessorInfo();
 
             if (cg->comp()->target().cpu.isGenuineIntel()) {
-                TR::Register *xmmReg = cg->allocateRegister(TR_FPR);
-                Inst_RegMem(cg->getXMMDoubleLoadOpCode(), node, xmmReg, sourceMR, cg);
+                TR::Register *vrfReg = cg->allocateScalarDoublePrecisionRegister();
+                Inst_RegMem(cg->getXMMDoubleLoadOpCode(), node, vrfReg, sourceMR, cg);
 
                 // allocate: lowRegister
                 lowRegister = cg->allocateRegister();
                 // allocate: highRegister
                 highRegister = cg->allocateRegister();
 
-                Inst_RegReg(OP::MOVDReg4Reg, node, lowRegister, xmmReg, cg);
-                Inst_RegImm(OP::PSRLQRegImm1, node, xmmReg, 0x20, cg);
-                Inst_RegReg(OP::MOVDReg4Reg, node, highRegister, xmmReg, cg);
+                Inst_RegReg(OP::MOVDReg4Reg, node, lowRegister, vrfReg, cg);
+                Inst_RegImm(OP::PSRLQRegImm1, node, vrfReg, 0x20, cg);
+                Inst_RegReg(OP::MOVDReg4Reg, node, highRegister, vrfReg, cg);
 
-                cg->stopUsingRegister(xmmReg);
+                cg->stopUsingRegister(vrfReg);
             } else {
                 // generate stack piece
                 TR::MemoryReference *stackLow = cg->machine()->getDummyLocalMR(TR::Int64);
                 TR::MemoryReference *stackHigh = MRef_MRefOff(*stackLow, 4, cg);
 
                 // allocate: XMM
-                TR::Register *reg = cg->allocateRegister(TR_FPR);
+                TR::Register *vrfReg = cg->allocateScalarDoublePrecisionRegister();
 
                 // generate: xmm <- sourceMR
-                Inst_RegMem(cg->getXMMDoubleLoadOpCode(), node, reg, sourceMR, cg);
+                Inst_RegMem(cg->getXMMDoubleLoadOpCode(), node, vrfReg, sourceMR, cg);
                 // generate: stack1 <- xmm
                 TR::MemoryReference *stack = MRef_MRefOff(*stackLow, 0, cg);
-                Inst_MemReg(OP::MOVSDMemReg, node, stack, reg, cg);
+                Inst_MemReg(OP::MOVSDMemReg, node, stack, vrfReg, cg);
                 // stop using: xmm
-                cg->stopUsingRegister(reg);
+                cg->stopUsingRegister(vrfReg);
 
                 // allocate: lowRegister
                 lowRegister = cg->allocateRegister();

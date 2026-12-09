@@ -267,7 +267,7 @@ public:
     TR::RealRegister *reverseGPRSpillState(TR::Instruction *currentInstruction, TR::Register *spilledRegister,
         TR::RealRegister *targetRegister = NULL, TR_RegisterSizes requestedRegSize = TR_WordReg);
 
-    void coerceXMMRegisterAssignment(TR::Instruction *currentInstruction, TR::Register *virtualRegister,
+    void coerceVRFRegisterAssignment(TR::Instruction *currentInstruction, TR::Register *virtualRegister,
         TR::RealRegister::RegNum registerNumber, bool coerceToSatisfyRegDeps = false);
 
     void coerceGPRegisterAssignment(TR::Instruction *currentInstruction, TR::Register *virtualRegister,

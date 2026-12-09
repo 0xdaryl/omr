@@ -82,26 +82,24 @@ class Instruction;
 // Prototypes
 
 /**
- * @brief Coerce the value in x87 ST0 into a TR_FPR register.
+ * @brief Coerce the value in x87 ST0 into a TR_VRF register.
  *
  * @param[in] node : \c TR::Node under evaluation
  * @param[in] dt : \c TR::DataType in ST0
  * @param[in] cg : \c TR::CodeGenerator object
- * @param[in] xmmReg : Optional \c TR::Register with \c TR_FPR kind to store the
+ * @param[in] xmmReg : Optional \c TR::Register with \c TR_VRF kind to store the
  *               coerced result.  If provided, then St0 will be coerecd into that
- *               register.  Otherwise, a new \c TR_FPR register will be allocated
+ *               register.  Otherwise, a new \c TR_VRF register will be allocated
  *               to hold the result and returned.
  *
- * @return \c TR::Register of kind \c TR_FPR that holds the coerced result
+ * @return \c TR::Register of kind \c TR_VRF that holds the coerced result
  */
 TR::Register *OMR::X86::TreeEvaluator::coerceST0ToFPR(TR::Node *node, TR::DataType dt, TR::CodeGenerator *cg,
     TR::Register *xmmReg)
 {
     if (!xmmReg) {
-        xmmReg = cg->allocateRegister(TR_FPR);
-        if (dt == TR::Float) {
-            xmmReg->setIsSinglePrecision();
-        }
+        xmmReg = (dt == TR::Float) ? cg->allocateScalarSinglePrecisionRegister()
+                                   : cg->allocateScalarDoublePrecisionRegister();
     }
 
     OP::Mnemonic st0FlushOp, xmm0LoadOp;
@@ -123,7 +121,7 @@ TR::Register *OMR::X86::TreeEvaluator::coerceST0ToFPR(TR::Node *node, TR::DataTy
 
 TR::Register *OMR::X86::TreeEvaluator::fconstEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
-    TR::Register *targetRegister = cg->allocateSinglePrecisionRegister(TR_FPR);
+    TR::Register *targetRegister = cg->allocateScalarSinglePrecisionRegister();
 
     if (node->getFloatBits() == 0) {
         Inst_RegReg(OP::XORPSRegReg, node, targetRegister, targetRegister, cg);
@@ -140,7 +138,7 @@ TR::Register *OMR::X86::TreeEvaluator::fconstEvaluator(TR::Node *node, TR::CodeG
 
 TR::Register *OMR::X86::TreeEvaluator::dconstEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
-    TR::Register *targetRegister = cg->allocateRegister(TR_FPR);
+    TR::Register *targetRegister = cg->allocateScalarDoublePrecisionRegister();
 
     if (node->getLongInt() == 0) {
         Inst_RegReg(OP::XORPDRegReg, node, targetRegister, targetRegister, cg);
@@ -170,10 +168,10 @@ TR::Register *OMR::X86::TreeEvaluator::performFload(TR::Node *node, TR::MemoryRe
         sourceMR = MRef_Bdisp32(memReg, 0, cg);
         cg->stopUsingRegister(memReg);
 
-        targetRegister = cg->allocateSinglePrecisionRegister(TR_FPR);
+        targetRegister = cg->allocateScalarSinglePrecisionRegister();
         instr = Inst_RegMem(OP::MOVSSRegMem, node, targetRegister, sourceMR, cg);
     } else {
-        targetRegister = cg->allocateSinglePrecisionRegister(TR_FPR);
+        targetRegister = cg->allocateScalarSinglePrecisionRegister();
         instr = Inst_RegMem(OP::MOVSSRegMem, node, targetRegister, sourceMR, cg);
         setDiscardableIfPossible(TR_RematerializableFloat, targetRegister, node, instr, sourceMR, cg);
     }
@@ -212,7 +210,7 @@ TR::Register *OMR::X86::TreeEvaluator::performDload(TR::Node *node, TR::MemoryRe
         cg->stopUsingRegister(memReg);
     }
 
-    targetRegister = cg->allocateRegister(TR_FPR);
+    targetRegister = cg->allocateScalarDoublePrecisionRegister();
     instr = Inst_RegMem(cg->getXMMDoubleLoadOpCode(), node, targetRegister, sourceMR, cg);
 
     if (node->getOpCode().isIndirect())
@@ -312,7 +310,7 @@ TR::Register *OMR::X86::TreeEvaluator::floatingPointStoreEvaluator(TR::Node *nod
                 TR::Register *memReg = cg->allocateRegister(TR_GPR);
                 Inst_RegMem(OP::LEA8RegMem, node, memReg, tempMR, cg);
                 TR::MemoryReference *mr = MRef_Bdisp32(memReg, 0, cg);
-                TR_ASSERT(nodeIs64Bit != sourceRegister->isSinglePrecision(),
+                TR_ASSERT(nodeIs64Bit != sourceRegister->isScalarSinglePrecision(),
                     "Wrong operand type to floating point store\n");
                 exceptionPoint = Inst_MemReg(OP::MOVSMemReg(nodeIs64Bit), node, mr, sourceRegister, cg);
 
@@ -328,7 +326,7 @@ TR::Register *OMR::X86::TreeEvaluator::floatingPointStoreEvaluator(TR::Node *nod
                 cg->stopUsingRegister(memReg);
             }
         } else {
-            TR_ASSERT(nodeIs64Bit != sourceRegister->isSinglePrecision(),
+            TR_ASSERT(nodeIs64Bit != sourceRegister->isScalarSinglePrecision(),
                 "Wrong operand type to floating point store\n");
             exceptionPoint = Inst_MemReg(OP::MOVSMemReg(nodeIs64Bit), node, tempMR, sourceRegister, cg);
         }
@@ -349,7 +347,7 @@ TR::Register *OMR::X86::TreeEvaluator::fpReturnEvaluator(TR::Node *node, TR::Cod
     TR::Compilation *comp = cg->comp();
 
     const TR::X86LinkageProperties &linkageProperties = cg->getProperties();
-    TR::RealRegister::RegNum machineReturnRegister = (returnRegister->isSinglePrecision())
+    TR::RealRegister::RegNum machineReturnRegister = (returnRegister->isScalarSinglePrecision())
         ? linkageProperties.getFloatReturnRegister()
         : linkageProperties.getDoubleReturnRegister();
 
@@ -366,7 +364,7 @@ TR::Register *OMR::X86::TreeEvaluator::fpReturnEvaluator(TR::Node *node, TR::Cod
         OP::Mnemonic xmmOpCode = OP::MOVSDMemReg;
         OP::Mnemonic x87OpCode = OP::DLDMem;
 
-        if (returnRegister->isSinglePrecision()) {
+        if (returnRegister->isScalarSinglePrecision()) {
             mrType = TR::Float;
             xmmOpCode = OP::MOVSSMemReg;
             x87OpCode = OP::FLDMem;
@@ -388,7 +386,7 @@ TR::Register *OMR::X86::TreeEvaluator::fpReturnEvaluator(TR::Node *node, TR::Cod
     }
 
     if (comp->getJittedMethodSymbol()->getLinkageConvention() == TR_Private) {
-        comp->setReturnInfo((returnRegister->isSinglePrecision()) ? TR_FloatXMMReturn : TR_DoubleXMMReturn);
+        comp->setReturnInfo((returnRegister->isScalarSinglePrecision()) ? TR_FloatXMMReturn : TR_DoubleXMMReturn);
     }
 
     cg->decReferenceCount(node->getFirstChild());
@@ -494,50 +492,44 @@ TR::Register *OMR::X86::TreeEvaluator::fpUnaryMaskEvaluator(TR::Node *node, TR::
     }
 
     auto child = node->getFirstChild();
-    auto value = cg->evaluate(child);
-    auto result = child->getReferenceCount() == 1 ? value : cg->allocateRegister(value->getKind());
-
-    if (result != value && value->isSinglePrecision()) {
-        result->setIsSinglePrecision();
-    }
+    TR::Register *valueReg = cg->evaluate(child);
+    TR::Register *resultReg
+        = child->getReferenceCount() == 1 ? valueReg : cg->allocateVectorRegister(valueReg->getVRFLengthInBytes());
 
     TR::MemoryReference *mr = MRef_const(cg->findOrCreate16ByteConstant(node, mask), cg);
 
     if (cg->comp()->target().cpu.supportsAVX()) {
-        Inst_RegRegMem(opcode, node, result, value, mr, cg);
+        Inst_RegRegMem(opcode, node, resultReg, valueReg, mr, cg);
     } else {
-        if (result != value) {
-            Inst_RegReg(OP::MOVDQURegReg, node, result, value, cg);
+        if (resultReg != valueReg) {
+            Inst_RegReg(OP::MOVDQURegReg, node, resultReg, valueReg, cg);
         }
-        Inst_RegMem(opcode, node, result, mr, cg);
+        Inst_RegMem(opcode, node, resultReg, mr, cg);
     }
 
-    node->setRegister(result);
+    node->setRegister(resultReg);
     cg->decReferenceCount(child);
-    return result;
+    return resultReg;
 }
 
 TR::Register *OMR::X86::TreeEvaluator::fpSqrtEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
-    auto value = cg->evaluate(node->getFirstChild());
-    auto result = cg->allocateRegister(value->getKind());
+    TR::Register *valueReg = cg->evaluate(node->getFirstChild());
+    TR::Register *resultReg = cg->allocateVectorRegister(valueReg->getVRFLengthInBytes());
 
-    if (value->isSinglePrecision()) {
-        result->setIsSinglePrecision();
-    }
+    Inst_RegReg(valueReg->isScalarSinglePrecision() ? OP::SQRTSSRegReg : OP::SQRTSDRegReg, node, resultReg, valueReg,
+        cg);
 
-    Inst_RegReg(value->isSinglePrecision() ? OP::SQRTSSRegReg : OP::SQRTSDRegReg, node, result, value, cg);
-
-    node->setRegister(result);
+    node->setRegister(resultReg);
     cg->decReferenceCount(node->getFirstChild());
-    return result;
+    return resultReg;
 }
 
 TR::Register *OMR::X86::TreeEvaluator::dsqrtEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
     TR::Node *operand = node->getFirstChild();
     TR::Register *opRegister = cg->evaluate(operand);
-    TR::Register *targetRegister = cg->allocateRegister(TR_FPR);
+    TR::Register *targetRegister = cg->allocateScalarDoublePrecisionRegister();
 
     Inst_RegReg(OP::SQRTSDRegReg, node, targetRegister, opRegister, cg);
 
@@ -618,7 +610,7 @@ TR::Register *OMR::X86::TreeEvaluator::fpRemEvaluator(TR::Node *node, TR::CodeGe
 TR::Register *OMR::X86::TreeEvaluator::i2fEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
     TR::Node *child = node->getFirstChild();
-    TR::Register *target;
+    TR::Register *targetVRFReg;
     TR::MemoryReference *tempMR;
 
     // CVTSI2SSRegMem reads 32 bits from memory unconditionally, so only i2f
@@ -628,8 +620,8 @@ TR::Register *OMR::X86::TreeEvaluator::i2fEvaluator(TR::Node *node, TR::CodeGene
     if (node->getOpCodeValue() == TR::i2f && child->getRegister() == NULL && child->getReferenceCount() == 1
         && child->getOpCode().isLoadVar()) {
         tempMR = MRef_node(child, cg);
-        target = cg->allocateSinglePrecisionRegister(TR_FPR);
-        Inst_RegMem(OP::CVTSI2SSRegMem, node, target, tempMR, cg);
+        targetVRFReg = cg->allocateScalarSinglePrecisionRegister();
+        Inst_RegMem(OP::CVTSI2SSRegMem, node, targetVRFReg, tempMR, cg);
         tempMR->decNodeReferenceCounts(cg);
     } else {
         TR::Register *intReg = cg->evaluate(child);
@@ -653,21 +645,21 @@ TR::Register *OMR::X86::TreeEvaluator::i2fEvaluator(TR::Node *node, TR::CodeGene
                 TR_ASSERT(0, "INVALID OP CODE");
                 break;
         }
-        target = cg->allocateSinglePrecisionRegister(TR_FPR);
-        Inst_RegReg(OP::CVTSI2SSRegReg4, node, target, intReg, cg);
+        targetVRFReg = cg->allocateScalarSinglePrecisionRegister();
+        Inst_RegReg(OP::CVTSI2SSRegReg4, node, targetVRFReg, intReg, cg);
 
         cg->decReferenceCount(child);
     }
 
-    node->setRegister(target);
-    return target;
+    node->setRegister(targetVRFReg);
+    return targetVRFReg;
 }
 
 // also handles b2d, bu2d, s2d, su2d evaluators
 TR::Register *OMR::X86::TreeEvaluator::i2dEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
     TR::Node *child = node->getFirstChild();
-    TR::Register *target;
+    TR::Register *targetVRFReg;
     TR::MemoryReference *tempMR;
 
     // CVTSI2SDRegMem reads 32 bits from memory unconditionally, so only i2d
@@ -677,8 +669,8 @@ TR::Register *OMR::X86::TreeEvaluator::i2dEvaluator(TR::Node *node, TR::CodeGene
     if (node->getOpCodeValue() == TR::i2d && child->getRegister() == NULL && child->getReferenceCount() == 1
         && child->getOpCode().isLoadVar()) {
         tempMR = MRef_node(child, cg);
-        target = cg->allocateRegister(TR_FPR);
-        Inst_RegMem(OP::CVTSI2SDRegMem, node, target, tempMR, cg);
+        targetVRFReg = cg->allocateScalarDoublePrecisionRegister();
+        Inst_RegMem(OP::CVTSI2SDRegMem, node, targetVRFReg, tempMR, cg);
         tempMR->decNodeReferenceCounts(cg);
     } else {
         TR::Register *intReg = cg->evaluate(child);
@@ -703,14 +695,14 @@ TR::Register *OMR::X86::TreeEvaluator::i2dEvaluator(TR::Node *node, TR::CodeGene
                 break;
         }
 
-        target = cg->allocateRegister(TR_FPR);
-        Inst_RegReg(OP::CVTSI2SDRegReg4, node, target, intReg, cg);
+        targetVRFReg = cg->allocateScalarDoublePrecisionRegister();
+        Inst_RegReg(OP::CVTSI2SDRegReg4, node, targetVRFReg, intReg, cg);
 
         cg->decReferenceCount(child);
     }
 
-    node->setRegister(target);
-    return target;
+    node->setRegister(targetVRFReg);
+    return targetVRFReg;
 }
 
 // 32-bit float/double convert to long
@@ -967,14 +959,13 @@ TR::Register *OMR::X86::TreeEvaluator::f2lEvaluator(TR::Node *node, TR::CodeGene
 TR::Register *OMR::X86::TreeEvaluator::f2dEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
     TR::Node *child = node->getFirstChild();
-    TR::Register *targetRegister = cg->floatClobberEvaluate(child);
+    TR::Register *floatRegister = cg->evaluate(child);
+    TR::Register *doubleRegister = cg->allocateScalarDoublePrecisionRegister();
+    Inst_RegReg(OP::CVTSS2SDRegReg, node, doubleRegister, floatRegister, cg);
 
-    targetRegister->setIsSinglePrecision(false);
-    Inst_RegReg(OP::CVTSS2SDRegReg, node, targetRegister, targetRegister, cg);
-
-    node->setRegister(targetRegister);
+    node->setRegister(doubleRegister);
     cg->decReferenceCount(child);
-    return targetRegister;
+    return doubleRegister;
 }
 
 TR::Register *OMR::X86::TreeEvaluator::f2bEvaluator(TR::Node *node, TR::CodeGenerator *cg)
@@ -1006,13 +997,13 @@ TR::Register *OMR::X86::TreeEvaluator::d2lEvaluator(TR::Node *node, TR::CodeGene
 TR::Register *OMR::X86::TreeEvaluator::d2fEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
     TR::Node *child = node->getFirstChild();
-    TR::Register *targetRegister = cg->doubleClobberEvaluate(child);
-    targetRegister->setIsSinglePrecision(true);
-    Inst_RegReg(OP::CVTSD2SSRegReg, node, targetRegister, targetRegister, cg);
+    TR::Register *doubleRegister = cg->evaluate(child);
+    TR::Register *floatRegister = cg->allocateScalarSinglePrecisionRegister();
+    Inst_RegReg(OP::CVTSD2SSRegReg, node, floatRegister, doubleRegister, cg);
 
-    node->setRegister(targetRegister);
+    node->setRegister(floatRegister);
     cg->decReferenceCount(child);
-    return targetRegister;
+    return floatRegister;
 }
 
 TR::Register *OMR::X86::TreeEvaluator::d2bEvaluator(TR::Node *node, TR::CodeGenerator *cg)
@@ -1036,31 +1027,31 @@ TR::Register *OMR::X86::TreeEvaluator::d2cEvaluator(TR::Node *node, TR::CodeGene
 TR::Register *OMR::X86::TreeEvaluator::ibits2fEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
     TR::Node *child = node->getFirstChild();
-    TR::Register *target;
+    TR::Register *targetVRFReg;
     TR::MemoryReference *tempMR;
 
     if (child->getRegister() == NULL && child->getOpCode().isLoadVar()) {
         // Load up the child as a float, then as an int if necessary.
         tempMR = MRef_node(child, cg);
-        target = cg->allocateSinglePrecisionRegister(TR_FPR);
-        Inst_RegMem(OP::MOVSSRegMem, node, target, tempMR, cg);
+        targetVRFReg = cg->allocateScalarSinglePrecisionRegister();
+        Inst_RegMem(OP::MOVSSRegMem, node, targetVRFReg, tempMR, cg);
 
         if (child->getReferenceCount() > 1) {
             TR::Register *intReg = cg->allocateRegister();
-            Inst_RegReg(OP::MOVDReg4Reg, node, intReg, target, cg);
+            Inst_RegReg(OP::MOVDReg4Reg, node, intReg, targetVRFReg, cg);
             child->setRegister(intReg);
         }
 
         tempMR->decNodeReferenceCounts(cg);
     } else {
         TR::Register *intReg = cg->evaluate(child);
-        target = cg->allocateSinglePrecisionRegister(TR_FPR);
-        Inst_RegReg(OP::MOVDRegReg4, node, target, intReg, cg);
+        targetVRFReg = cg->allocateScalarSinglePrecisionRegister();
+        Inst_RegReg(OP::MOVDRegReg4, node, targetVRFReg, intReg, cg);
     }
 
-    node->setRegister(target);
+    node->setRegister(targetVRFReg);
     cg->decReferenceCount(child);
-    return target;
+    return targetVRFReg;
 }
 
 TR::Register *OMR::X86::TreeEvaluator::fbits2iEvaluator(TR::Node *node, TR::CodeGenerator *cg)
@@ -1162,7 +1153,7 @@ TR::Register *OMR::X86::TreeEvaluator::fRegLoadEvaluator(TR::Node *node, TR::Cod
     TR::Register *globalReg = node->getRegister();
 
     if (globalReg == NULL) {
-        globalReg = cg->allocateSinglePrecisionRegister(TR_FPR);
+        globalReg = cg->allocateScalarSinglePrecisionRegister();
         node->setRegister(globalReg);
     }
 
@@ -1175,7 +1166,7 @@ TR::Register *OMR::X86::TreeEvaluator::dRegLoadEvaluator(TR::Node *node, TR::Cod
     TR::Register *globalReg = node->getRegister();
 
     if (globalReg == NULL) {
-        globalReg = cg->allocateRegister(TR_FPR);
+        globalReg = cg->allocateScalarDoublePrecisionRegister();
         node->setRegister(globalReg);
     }
 
@@ -1187,7 +1178,7 @@ TR::Register *OMR::X86::TreeEvaluator::fRegStoreEvaluator(TR::Node *node, TR::Co
     TR::Node *child = node->getFirstChild();
     TR::Register *globalReg = cg->evaluate(child);
 
-    TR_ASSERT_FATAL(globalReg->getKind() == TR_FPR, "Register must be type TR_FPR in fRegStoreEvaluator");
+    TR_ASSERT_FATAL(globalReg->getKind() == TR_VRF, "Register must be type TR_VRF in fRegStoreEvaluator");
 
     cg->decReferenceCount(child);
     return globalReg;
@@ -1198,7 +1189,7 @@ TR::Register *OMR::X86::TreeEvaluator::dRegStoreEvaluator(TR::Node *node, TR::Co
     TR::Node *child = node->getFirstChild();
     TR::Register *globalReg = cg->evaluate(child);
 
-    TR_ASSERT_FATAL(globalReg->getKind() == TR_FPR, "Register must be type TR_FPR in dRegStoreEvaluator");
+    TR_ASSERT_FATAL(globalReg->getKind() == TR_VRF, "Register must be type TR_VRF in dRegStoreEvaluator");
 
     cg->decReferenceCount(child);
     return globalReg;

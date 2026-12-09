@@ -39,7 +39,7 @@ extern TR::Register *intOrLongClobberEvaluate(TR::Node *node, bool nodeIs64Bit, 
 TR::Register *OMR::X86::TreeEvaluator::floatingPointAbsHelper(TR::Node *node, TR::CodeGenerator *cg)
 {
     TR::Node *valueNode = node->getChild(0);
-    TR::Register *resultReg = cg->allocateRegister(TR_VRF);
+    TR::Register *resultReg = cg->allocateVectorRegister();
     TR::DataType et = node->getType().getVectorElementType();
     TR::VectorLength vl = node->getType().getVectorLength();
     TR::Register *valueReg = cg->evaluate(valueNode);
@@ -111,7 +111,7 @@ TR::Register *OMR::X86::TreeEvaluator::unaryVectorArithmeticEvaluator(TR::Node *
 
     TR::Node *valueNode = node->getChild(0);
     TR::Node *maskNode = opcode.isVectorMasked() ? node->getChild(1) : NULL;
-    TR::Register *resultReg = cg->allocateRegister(TR_VRF);
+    TR::Register *resultReg = cg->allocateVectorRegister();
     TR::Register *maskReg = opcode.isVectorMasked() ? cg->evaluate(maskNode) : NULL;
 
     TR::InstOpCode regRegOpcode = OP::bad;
@@ -217,7 +217,7 @@ TR::Register *OMR::X86::TreeEvaluator::vnegEvaluator(TR::Node *node, TR::CodeGen
 {
     TR::DataType type = node->getDataType();
     TR::Node *valueNode = node->getChild(0);
-    TR::Register *resultReg = cg->allocateRegister(TR_VRF);
+    TR::Register *resultReg = cg->allocateVectorRegister();
     TR::Register *valueReg = cg->evaluate(valueNode);
 
     // -valueReg = 0 - valueReg
@@ -256,7 +256,7 @@ TR::Register *OMR::X86::TreeEvaluator::vnegEvaluator(TR::Node *node, TR::CodeGen
     if (node->getOpCode().isVectorMasked()) {
         TR::Node *maskNode = node->getChild(1);
         TR::Register *maskReg = cg->evaluate(maskNode);
-        TR::Register *tmpReg = cg->allocateRegister(TR_VRF);
+        TR::Register *tmpReg = cg->allocateVectorRegister();
         Inst_RegReg(subOpcode.getMnemonic(), node, tmpReg, valueReg, cg, subEncoding);
         TR::TreeEvaluator::vectorMergeMaskHelper(node, resultReg, tmpReg, maskReg, cg);
         cg->stopUsingRegister(tmpReg);

@@ -271,10 +271,10 @@ TR::Register *TR::IA32SystemLinkage::buildVolatileAndReturnDependencies(TR::Node
              * must insert code to shuffle from ST0 to XMM0 manually.  The floating
              * point result register will therefore be XMM0.
              */
-            returnReg = fpReturnReg = cg()->allocateRegister(TR_FPR);
-            if (callNode->getDataType() == TR::Float) {
-                fpReturnReg->setIsSinglePrecision();
-            }
+            returnReg = fpReturnReg = (callNode->getDataType() == TR::Float)
+                ? cg->allocateScalarSinglePrecisionRegister()
+                : cg->allocateScalarDoublePrecisionRegister();
+
             break;
         case TR::Int64:
             returnReg = longReturnReg

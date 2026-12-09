@@ -1003,8 +1003,8 @@ TR::Register *OMR::X86::TreeEvaluator::SSE2ArraycmpEvaluator(TR::Node *node, TR:
     TR::Register *byteCounterReg = cg->allocateRegister(TR_GPR);
     TR::Register *qwordCounterReg = cg->allocateRegister(TR_GPR);
     TR::Register *resultReg = cg->allocateRegister(TR_GPR);
-    TR::Register *xmm1Reg = cg->allocateRegister(TR_FPR);
-    TR::Register *xmm2Reg = cg->allocateRegister(TR_FPR);
+    TR::Register *xmm1Reg = cg->allocateVectorRegister();
+    TR::Register *xmm2Reg = cg->allocateVectorRegister();
     TR::Machine *machine = cg->machine();
 
     Inst_Label(OP::label, node, startLabel, cg);
@@ -1133,8 +1133,8 @@ TR::Register *OMR::X86::TreeEvaluator::SSE2ArraycmpLenEvaluator(TR::Node *node, 
     TR::Register *byteCounterReg = cg->allocateRegister(TR_GPR);
     TR::Register *qwordCounterReg = cg->allocateRegister(TR_GPR);
     TR::Register *resultReg = cg->allocateRegister(TR_GPR);
-    TR::Register *xmm1Reg = cg->allocateRegister(TR_FPR);
-    TR::Register *xmm2Reg = cg->allocateRegister(TR_FPR);
+    TR::Register *xmm1Reg = cg->allocateVectorRegister();
+    TR::Register *xmm2Reg = cg->allocateVectorRegister();
 
     TR::Machine *machine = cg->machine();
 
@@ -1487,11 +1487,11 @@ static void arrayCopy64BitPrimitiveOnIA32(TR::Node *node, TR::Register *dstReg, 
     TR::Register *sizeReg, TR::CodeGenerator *cg)
 {
     TR::Register *scratch = cg->allocateRegister();
-    TR::Register *XMM = cg->allocateRegister(TR_FPR);
+    TR::Register *vrfReg = cg->allocateScalarDoublePrecisionRegister();
 
     TR::RegisterDependencyConditions *dependencies = RegDeps((uint8_t)0, (uint8_t)5, cg);
     dependencies->addPostCondition(scratch, TR::RealRegister::ByteReg, cg);
-    dependencies->addPostCondition(XMM, TR::RealRegister::NoReg, cg);
+    dependencies->addPostCondition(vrfReg, TR::RealRegister::NoReg, cg);
     dependencies->addPostCondition(srcReg, TR::RealRegister::NoReg, cg);
     dependencies->addPostCondition(dstReg, TR::RealRegister::NoReg, cg);
     dependencies->addPostCondition(sizeReg, TR::RealRegister::ecx, cg);
@@ -1544,13 +1544,13 @@ static void arrayCopy64BitPrimitiveOnIA32(TR::Node *node, TR::Register *dstReg, 
     Inst_RegImm(OP::SHRRegImm1(), node, sizeReg, 3, cg);
     Inst_Label(OP::JRCXZ1, node, endLabel, cg);
     Inst_Label(OP::label, node, loopLabel, cg);
-    Inst_RegMem(OP::MOVQRegMem, node, XMM, MRef_Bdisp32(srcReg, 0, cg), cg);
-    Inst_MemReg(OP::MOVQMemReg, node, MRef_BIS(dstReg, srcReg, 0, cg), XMM, cg);
+    Inst_RegMem(OP::MOVQRegMem, node, vrfReg, MRef_Bdisp32(srcReg, 0, cg), cg);
+    Inst_MemReg(OP::MOVQMemReg, node, MRef_BIS(dstReg, srcReg, 0, cg), vrfReg, cg);
     Inst_RegMem(OP::LEARegMem(), node, srcReg, MRef_BIS(srcReg, scratch, 3, cg), cg);
     Inst_Label(OP::LOOP1, node, loopLabel, cg);
 
     Inst_Label(OP::label, node, endLabel, dependencies, cg);
-    cg->stopUsingRegister(XMM);
+    cg->stopUsingRegister(vrfReg);
     cg->stopUsingRegister(scratch);
 }
 
@@ -1609,7 +1609,7 @@ static void generateMemoryCopyInstructions(TR::Node *node, TR::Register *dstReg,
                 loadOpCode = OP::L4RegMem;
                 storeOpCode = OP::S4MemReg;
                 supported = true;
-            } else if ((tmpReg1->getKind() == TR_FPR) && (tmpReg2->getKind() == TR_FPR)) {
+            } else if ((tmpReg1->getKind() == TR_VRF) && (tmpReg2->getKind() == TR_VRF)) {
                 loadOpCode = OP::MOVDRegMem;
                 storeOpCode = OP::MOVDMemReg;
                 supported = true;
@@ -1620,15 +1620,14 @@ static void generateMemoryCopyInstructions(TR::Node *node, TR::Register *dstReg,
                 loadOpCode = OP::L8RegMem;
                 storeOpCode = OP::S8MemReg;
                 supported = true;
-            } else if ((tmpReg1->getKind() == TR_FPR) && (tmpReg2->getKind() == TR_FPR)) {
+            } else if ((tmpReg1->getKind() == TR_VRF) && (tmpReg2->getKind() == TR_VRF)) {
                 loadOpCode = OP::MOVQRegMem;
                 storeOpCode = OP::MOVQMemReg;
                 supported = true;
             }
             break;
         case 16:
-            if (((tmpReg1->getKind() == TR_FPR) && (tmpReg2->getKind() == TR_FPR))
-                || ((tmpReg1->getKind() == TR_VRF) && (tmpReg2->getKind() == TR_VRF))) {
+            if ((tmpReg1->getKind() == TR_VRF) && (tmpReg2->getKind() == TR_VRF)) {
                 loadOpCode = OP::MOVDQURegMem;
                 storeOpCode = OP::MOVDQUMemReg;
                 supported = true;
@@ -2412,8 +2411,8 @@ static void arrayCopyPrimitiveInlineSmallSizeWithoutREPMOVS(TR::Node *node, TR::
 {
     TR::Register *tmpReg1 = cg->allocateRegister(TR_GPR);
     TR::Register *tmpReg2 = cg->allocateRegister(TR_GPR);
-    TR::Register *tmpXmmYmmReg1 = cg->allocateRegister(TR_VRF);
-    TR::Register *tmpXmmYmmReg2 = cg->allocateRegister(TR_VRF);
+    TR::Register *tmpXmmYmmReg1 = cg->allocateVectorRegister();
+    TR::Register *tmpXmmYmmReg2 = cg->allocateVectorRegister();
 
     TR::RegisterDependencyConditions *dependencies = RegDeps((uint8_t)7, (uint8_t)7, cg);
 
@@ -2609,6 +2608,12 @@ static void generateArrayElementStore(TR::Node *node, TR::Register *addressReg, 
     OP::Mnemonic storeOpcode;
     if (valueReg->getKind() == TR_VRF) {
         switch (size) {
+            case 4:
+                storeOpcode = OP::MOVDMemReg;
+                break;
+            case 8:
+                storeOpcode = OP::MOVQMemReg;
+                break;
             case 16:
                 storeOpcode = OP::MOVDQUMemReg;
                 break;
@@ -2620,18 +2625,6 @@ static void generateArrayElementStore(TR::Node *node, TR::Register *addressReg, 
                 break;
             default:
                 TR_ASSERT_FATAL(0, "%s: Unsupported size: %u for TR_VRF registers\n", __FUNCTION__, size);
-                break;
-        }
-    } else if (valueReg->getKind() == TR_FPR) {
-        switch (size) {
-            case 4:
-                storeOpcode = OP::MOVDMemReg;
-                break;
-            case 8:
-                storeOpcode = OP::MOVQMemReg;
-                break;
-            default:
-                TR_ASSERT_FATAL(0, "%s: Unsupported size: %u for TR_FPR registers\n", __FUNCTION__, size);
                 break;
         }
     } else if (valueReg->getKind() == TR_GPR) {
@@ -2685,6 +2678,12 @@ static void generateArrayElementLoad(TR::Node *node, TR::Register *valueReg, uin
     OP::Mnemonic loadOpCode;
     if (valueReg->getKind() == TR_VRF) {
         switch (size) {
+            case 4:
+                loadOpCode = OP::MOVDRegMem;
+                break;
+            case 8:
+                loadOpCode = OP::MOVQRegMem;
+                break;
             case 16:
                 loadOpCode = OP::MOVDQURegMem;
                 break;
@@ -2696,18 +2695,6 @@ static void generateArrayElementLoad(TR::Node *node, TR::Register *valueReg, uin
                 break;
             default:
                 TR_ASSERT_FATAL(0, "%s: Unsupported size %u for TR_VRF registers\n", __FUNCTION__, size);
-                break;
-        }
-    } else if (valueReg->getKind() == TR_FPR) {
-        switch (size) {
-            case 4:
-                loadOpCode = OP::MOVDRegMem;
-                break;
-            case 8:
-                loadOpCode = OP::MOVQRegMem;
-                break;
-            default:
-                TR_ASSERT_FATAL(0, "%s: Unsupported size %u for TR_FPR registers\n", __FUNCTION__, size);
                 break;
         }
     } else if (valueReg->getKind() == TR_GPR) {
@@ -2774,8 +2761,8 @@ static void arrayCopyPrimitiveInlineSmallSizeConstantCopySize(TR::Node *node, TR
 
     TR::Register *tmpReg1 = cg->allocateRegister(TR_GPR);
     TR::Register *tmpReg2 = cg->allocateRegister(TR_GPR);
-    TR::Register *tmpVRFReg1 = cg->allocateRegister(TR_VRF);
-    TR::Register *tmpVRFReg2 = cg->allocateRegister(TR_VRF);
+    TR::Register *tmpVRFReg1 = cg->allocateVectorRegister();
+    TR::Register *tmpVRFReg2 = cg->allocateVectorRegister();
 
     bool emitVzeroupper = false;
 
@@ -2949,7 +2936,7 @@ static void arraycopyForShortConstArrayWithDirection(TR::Node *node, TR::Registe
     while (size != 0) {
         if (size >= regSize[i]) {
             if (xmmReg == NULL && regSize[i] == 16) {
-                xmmReg = cg->allocateRegister(TR_VRF);
+                xmmReg = cg->allocateVectorRegister();
             } else if (gprReg == NULL && regSize[i] < 16) {
                 gprReg = cg->allocateRegister(TR_GPR);
             }
@@ -3003,7 +2990,7 @@ static void arraycopyForShortConstArrayWithoutDirection(TR::Node *node, TR::Regi
     TR::Register *xmmUsed[8] = { NULL };
     // First load as many bytes as possible into XMM
     for (uint32_t i = 0; i < moves[0]; i++) {
-        TR::Register *xmmReg = cg->allocateRegister(TR_VRF);
+        TR::Register *xmmReg = cg->allocateVectorRegister();
         generateArrayElementLoad(node, xmmReg, 16, srcReg, i * 16, cg);
         xmmUsed[i] = xmmReg;
     }
@@ -3029,7 +3016,7 @@ static void arraycopyForShortConstArrayWithoutDirection(TR::Node *node, TR::Regi
         residueCase = 1;
     } else if (totalSize > 16 && residue > 0) // shift 1 xmm
     {
-        reg1 = cg->allocateRegister(TR_VRF);
+        reg1 = cg->allocateVectorRegister();
         generateArrayElementLoad(node, reg1, 16, srcReg, totalSize - 16, cg);
         residueCase = 2;
     } else if (residue == 3) // 2 gpr
@@ -3041,7 +3028,7 @@ static void arraycopyForShortConstArrayWithoutDirection(TR::Node *node, TR::Regi
         residueCase = 3;
     } else if (residue != 0) // 1 gpr + 1 xmm
     {
-        reg1 = cg->allocateRegister(TR_VRF);
+        reg1 = cg->allocateVectorRegister();
         reg2 = srcReg;
         firstLoadSizeForCase4 = residue > 8 ? 8 : 4;
         secondLoadSizeForCase4 = (residue - firstLoadSizeForCase4);
@@ -3197,10 +3184,10 @@ TR::Register *OMR::X86::TreeEvaluator::arraytranslateEvaluator(TR::Node *node, T
     bool stopUsingCopyReg4 = TR::TreeEvaluator::stopUsingCopyRegInteger(node->getChild(3), termCharReg, cg);
     bool stopUsingCopyReg5 = TR::TreeEvaluator::stopUsingCopyRegInteger(node->getChild(4), lengthReg, cg);
     TR::Register *resultReg = cg->allocateRegister();
-    TR::Register *dummy1 = cg->allocateRegister();
-    TR::Register *dummy2 = cg->allocateRegister(TR_FPR);
-    TR::Register *dummy3 = cg->allocateRegister(TR_FPR);
-    TR::Register *dummy4 = cg->allocateRegister(TR_FPR);
+    TR::Register *dummyReg1 = cg->allocateRegister();
+    TR::Register *dummyVRFReg2 = cg->allocateScalarDoublePrecisionRegister();
+    TR::Register *dummyVRFReg3 = cg->allocateScalarDoublePrecisionRegister();
+    TR::Register *dummyVRFReg4 = cg->allocateScalarDoublePrecisionRegister();
 
     bool arraytranslateOT = false;
     if (sourceByte && (node->getChild(3)->getOpCodeValue() == TR::iconst) && (node->getChild(3)->getInt() == 0))
@@ -3214,10 +3201,10 @@ TR::Register *OMR::X86::TreeEvaluator::arraytranslateEvaluator(TR::Node *node, T
     dependencies->addPostCondition(lengthReg, TR::RealRegister::ecx, cg);
     dependencies->addPostCondition(resultReg, TR::RealRegister::eax, cg);
 
-    dependencies->addPostCondition(dummy1, TR::RealRegister::ebx, cg);
-    dependencies->addPostCondition(dummy2, TR::RealRegister::xmm1, cg);
-    dependencies->addPostCondition(dummy3, TR::RealRegister::xmm2, cg);
-    dependencies->addPostCondition(dummy4, TR::RealRegister::xmm3, cg);
+    dependencies->addPostCondition(dummyReg1, TR::RealRegister::ebx, cg);
+    dependencies->addPostCondition(dummyVRFReg2, TR::RealRegister::xmm1, cg);
+    dependencies->addPostCondition(dummyVRFReg3, TR::RealRegister::xmm2, cg);
+    dependencies->addPostCondition(dummyVRFReg4, TR::RealRegister::xmm3, cg);
 
     TR_RuntimeHelper helper;
     if (sourceByte) {
@@ -3235,10 +3222,10 @@ TR::Register *OMR::X86::TreeEvaluator::arraytranslateEvaluator(TR::Node *node, T
     }
     dependencies->stopAddingConditions();
     Inst_HelperCall(node, helper, dependencies, cg);
-    cg->stopUsingRegister(dummy1);
-    cg->stopUsingRegister(dummy2);
-    cg->stopUsingRegister(dummy3);
-    cg->stopUsingRegister(dummy4);
+    cg->stopUsingRegister(dummyReg1);
+    cg->stopUsingRegister(dummyVRFReg2);
+    cg->stopUsingRegister(dummyVRFReg3);
+    cg->stopUsingRegister(dummyVRFReg4);
 
     for (uint16_t i = 0; i < node->getNumChildren(); i++)
         cg->decReferenceCount(node->getChild(i));
@@ -3328,10 +3315,10 @@ static void packXMMWithMultipleValues(TR::Node *node, TR::Register *XMMReg, TR::
             auto snippet
                 = MRef_const(cg->findOrCreate16ByteConstant(node, size == 1 ? MASKOFSIZEONE : MASKOFSIZETWO), cg);
             Inst_RegReg(OP::MOVQRegReg8, node, XMMReg, sourceReg, cg);
-            TR::Register *tempReg = cg->allocateRegister(TR_FPR);
-            Inst_RegMem(OP::MOVDQURegMem, node, tempReg, snippet, cg);
-            Inst_RegReg(OP::PSHUFBRegReg, node, XMMReg, tempReg, cg);
-            cg->stopUsingRegister(tempReg);
+            TR::Register *tempVRFReg = cg->allocateVectorRegister();
+            Inst_RegMem(OP::MOVDQURegMem, node, tempVRFReg, snippet, cg);
+            Inst_RegReg(OP::PSHUFBRegReg, node, XMMReg, tempVRFReg, cg);
+            cg->stopUsingRegister(tempVRFReg);
             break;
         }
         case 4:
@@ -3373,7 +3360,7 @@ static void arraySetToZeroForShortConstantArrays(TR::Node *node, TR::Register *a
             size = size % packs[i];
         }
     } else {
-        tempReg = cg->allocateRegister(TR_VRF);
+        tempReg = cg->allocateVectorRegister();
         Inst_RegReg(OP::XORPDRegReg, node, tempReg, tempReg, cg);
         int32_t moves = static_cast<int32_t>(size / 16);
         for (int32_t i = 0; i < moves; i++) {
@@ -3456,7 +3443,7 @@ static void arraySetForShortConstantArrays(TR::Node *node, uint8_t elementSize, 
                 generateArrayElementStore(node, addressReg, i * elementSize, valueReg, elementSize, cg);
             }
         } else {
-            TR::Register *XMM = cg->allocateRegister(TR_VRF);
+            TR::Register *XMM = cg->allocateVectorRegister();
             packXMMWithMultipleValues(node, XMM, valueReg, elementSize, cg);
 
             for (int32_t i = 0; i < moves[0]; i++) {
@@ -3476,7 +3463,7 @@ static void arraySetForShortConstantArrays(TR::Node *node, uint8_t elementSize, 
 static void arraySet64BitPrimitiveOnIA32(TR::Node *node, TR::Register *addressReg, TR::Register *valueReg,
     TR::Register *sizeReg, TR::CodeGenerator *cg)
 {
-    TR::Register *XMM = cg->allocateRegister(TR_FPR);
+    TR::Register *tempVRFReg = cg->allocateScalarDoublePrecisionRegister();
 
     TR::RegisterDependencyConditions *deps = RegDeps((uint8_t)0, (uint8_t)2, cg);
     deps->addPostCondition(addressReg, TR::RealRegister::NoReg, cg);
@@ -3494,12 +3481,12 @@ static void arraySet64BitPrimitiveOnIA32(TR::Node *node, TR::Register *addressRe
     // Load value to one XMM register
     switch (valueReg->getKind()) {
         case TR_GPR:
-            Inst_RegReg(OP::MOVDRegReg4, node, XMM, valueReg->getHighOrder(), cg);
-            Inst_RegImm(OP::PSLLQRegImm1, node, XMM, 32, cg);
-            Inst_RegReg(OP::MOVDRegReg4, node, XMM, valueReg->getLowOrder(), cg);
+            Inst_RegReg(OP::MOVDRegReg4, node, tempVRFReg, valueReg->getHighOrder(), cg);
+            Inst_RegImm(OP::PSLLQRegImm1, node, tempVRFReg, 32, cg);
+            Inst_RegReg(OP::MOVDRegReg4, node, tempVRFReg, valueReg->getLowOrder(), cg);
             break;
-        case TR_FPR:
-            Inst_RegReg(OP::MOVDQURegReg, node, XMM, valueReg, cg);
+        case TR_VRF:
+            Inst_RegReg(OP::MOVDQURegReg, node, tempVRFReg, valueReg, cg);
             break;
         default:
             TR_ASSERT(0, "Arrayset Evaluator: unsupported register type");
@@ -3518,11 +3505,11 @@ static void arraySet64BitPrimitiveOnIA32(TR::Node *node, TR::Register *addressRe
     Inst_RegImm(OP::SHRRegImm1(), node, sizeReg, 3, cg);
     Inst_Label(OP::JRCXZ1, node, endLabel, cg);
     Inst_Label(OP::label, node, loopLabel, cg);
-    Inst_MemReg(OP::MOVQMemReg, node, MRef_BISdisp32(addressReg, sizeReg, 3, -8, cg), XMM, cg);
+    Inst_MemReg(OP::MOVQMemReg, node, MRef_BISdisp32(addressReg, sizeReg, 3, -8, cg), tempVRFReg, cg);
     Inst_Label(OP::LOOP1, node, loopLabel, cg);
 
     Inst_Label(OP::label, node, endLabel, deps, cg);
-    cg->stopUsingRegister(XMM);
+    cg->stopUsingRegister(tempVRFReg);
 }
 
 static void arraySetDefault(TR::Node *node, uint8_t elementSize, TR::Register *addressReg, TR::Register *valueReg,
@@ -3541,8 +3528,17 @@ static void arraySetDefault(TR::Node *node, uint8_t elementSize, TR::Register *a
         case TR_GPR:
             movOpcode = OP::MOVRegReg(elementSize == 8);
             break;
-        case TR_FPR:
-            movOpcode = elementSize == 8 ? OP::MOVQReg8Reg : OP::MOVDReg4Reg;
+        case TR_VRF:
+            switch (valueReg->getVRFLengthInBytes()) {
+                case 4:
+                    movOpcode = OP::MOVDReg4Reg;
+                    break;
+                case 8:
+                    movOpcode = OP::MOVQReg8Reg;
+                    break;
+                default:
+                    TR_ASSERT_FATAL(false, "Unexpected TR_VRF size");
+            }
             break;
         default:
             TR_ASSERT(0, "Arrayset Evaluator: unsupported register type");
@@ -3695,7 +3691,7 @@ static void arraySetXMM(TR::Node *node, uint8_t elementSize, TR::Register *addre
 
     TR::Register *scratch1Reg = cg->allocateRegister(TR_GPR);
     TR::Register *scratch2Reg = cg->allocateRegister(TR_GPR);
-    TR::Register *xmmValueReg = cg->allocateRegister(TR_VRF);
+    TR::Register *xmmValueReg = cg->allocateVectorRegister();
 
     if (cg->comp()->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512VL)
         || cg->comp()->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512BW)) {
@@ -3828,7 +3824,7 @@ TR::Register *OMR::X86::TreeEvaluator::arraysetEvaluator(TR::Node *node, TR::Cod
         TR::Register *valueReg;
         if (valueNode->getOpCode().isFloat() || valueNode->getOpCode().isDouble()) {
             TR::Register *tempReg = cg->evaluate(valueNode);
-            TR_ASSERT(tempReg->getKind() == TR_FPR, "Float and Double must be in an XMM register");
+            TR_ASSERT(tempReg->getKind() == TR_VRF, "Float and Double must be in an TR_VRF register");
             valueReg = cg->allocateRegister();
             Inst_RegReg(elementSize == 8 ? OP::MOVQReg8Reg : OP::MOVDReg4Reg, node, valueReg, tempReg, cg);
             cg->stopUsingRegister(tempReg);
@@ -3957,12 +3953,10 @@ static TR::Register *inlineSinglePrecisionSQRT(TR::Node *node, TR::CodeGenerator
     TR::Register *opRegister = NULL;
     opRegister = cg->evaluate(operand);
 
-    TR_ASSERT_FATAL(opRegister->getKind() == TR_FPR, "Unexpected register kind, expecting TR_FPR.");
-
     if (operand->getReferenceCount() == 1)
         targetRegister = opRegister;
     else
-        targetRegister = cg->allocateSinglePrecisionRegister(TR_FPR);
+        targetRegister = cg->allocateScalarSinglePrecisionRegister();
 
     Inst_RegReg(OP::SQRTSSRegReg, node, targetRegister, opRegister, cg);
     node->setRegister(targetRegister);
@@ -4347,11 +4341,14 @@ TR::Register *OMR::X86::TreeEvaluator::passThroughEvaluator(TR::Node *node, TR::
             && srcReg->getKind() == TR_GPR)) {
         TR::Register *copyReg;
         TR_RegisterKinds kind = srcReg->getKind();
-        TR_ASSERT_FATAL(kind == TR_GPR || kind == TR_FPR || kind == TR_VRF || kind == TR_VMR,
-            "passThrough does not work for this type of register\n");
 
         if (srcReg->containsInternalPointer() || !srcReg->containsCollectedReference()) {
-            copyReg = cg->allocateRegister(kind);
+            if (kind == TR_VRF) {
+                copyReg = cg->allocateVectorRegister(srcReg->getVRFLengthInBytes());
+            } else {
+                copyReg = cg->allocateRegister(kind);
+            }
+
             if (srcReg->containsInternalPointer()) {
                 copyReg->setPinningArrayPointer(srcReg->getPinningArrayPointer());
                 copyReg->setContainsInternalPointer();
@@ -4371,26 +4368,25 @@ TR::Register *OMR::X86::TreeEvaluator::passThroughEvaluator(TR::Node *node, TR::
                 case TR_GPR:
                     op = OP::MOVRegReg();
                     break;
-                case TR_FPR:
-                    copyReg->setIsSinglePrecision(srcReg->isSinglePrecision());
-                    op = srcReg->isSinglePrecision() ? OP::MOVSSRegReg : OP::MOVSDRegReg;
-                    break;
                 case TR_VRF:
-                    switch (child->getType().getVectorLength()) {
-                        case TR::VectorLength128:
+                    switch (copyReg->getVRFLengthInBytes()) {
+                        case 4:
+                            op = OP::MOVSSRegReg;
+                            break;
+                        case 8:
+                            op = OP::MOVSDRegReg;
+                            break;
+                        case 16:
                             op = OP::MOVDQURegReg;
                             break;
-                        case TR::VectorLength256:
+                        case 32:
                             op = OP::VMOVDQUYmmYmm;
                             break;
-                        case TR::VectorLength512:
+                        case 64:
                             op = OP::VMOVDQUZmmZmm;
                             break;
-
                         default:
-                            TR_ASSERT_FATAL(false, "passThrough does not work for %d bit vectors\n",
-                                8 * child->getType().getVectorSize());
-                            break;
+                            TR_ASSERT_FATAL(false, "Unexpected TR_VRF allocation size");
                     }
                     break;
                 case TR_VMR:
@@ -5313,7 +5309,7 @@ TR::Register *OMR::X86::TreeEvaluator::vectorCompareEvaluator(TR::Node *node, TR
         //   GT  -> LT(b,a)
         //   GTE -> LTE(b,a)
         //
-        TR::Register *resultReg = cg->allocateRegister(TR_VRF);
+        TR::Register *resultReg = cg->allocateVectorRegister();
         TR::InstOpCode cmpOpcode = OP::bad;
         TR::InstOpCode invCmpOpcode = OP::bad;
         bool swapOperands = false;
@@ -5433,7 +5429,7 @@ TR::Register *OMR::X86::TreeEvaluator::vectorCompareEvaluator(TR::Node *node, TR
 
         if (invAfter) {
             OMR::X86::Encoding invCmpEncoding = invCmpOpcode.getSIMDEncoding(&cg->comp()->target().cpu, vl, false);
-            TR::Register *invMaskReg = cg->allocateRegister(TR_VRF);
+            TR::Register *invMaskReg = cg->allocateVectorRegister();
             // pcmpeq invMaskReg, invMaskReg
             // pxor resultReg, invMaskReg
             TR_ASSERT_FATAL(invCmpEncoding != OMR::X86::Bad, "Unsupported comparison opcode in vcmp");
@@ -5474,7 +5470,7 @@ TR::Register *OMR::X86::TreeEvaluator::vectorBinaryArithmeticEvaluator(TR::Node 
     TR_ASSERT_FATAL_WITH_NODE(node, OMR::ILOpCode::isVectorOpCode(opcode),
         "Expecting a vector opcode in vectorBinaryArithmeticEvaluator");
 
-    TR::Register *resultReg = cg->allocateRegister(TR_VRF);
+    TR::Register *resultReg = cg->allocateVectorRegister();
     TR::DataType et = type.getVectorElementType();
     TR::Node *lhs = node->getChild(0);
     TR::Node *rhs = node->getChild(1);
@@ -5522,7 +5518,7 @@ TR::Register *OMR::X86::TreeEvaluator::vectorBinaryArithmeticEvaluator(TR::Node 
             case TR::vmmax:
                 // These opcodes require special handling of NaN values
                 // If either operand is NaN, the result must be NaN
-                tmpNaNReg = cg->allocateRegister(TR_VRF);
+                tmpNaNReg = cg->allocateVectorRegister();
             default:
                 break;
         }
@@ -5564,8 +5560,8 @@ TR::Register *OMR::X86::TreeEvaluator::vectorBinaryArithmeticEvaluator(TR::Node 
         case TR::vmushr: {
             uint32_t shiftMask = TR::DataType::getSize(et) * 8 - 1;
             TR::Register *tmpReg = cg->allocateRegister();
-            shiftModReg = cg->allocateRegister(TR_VRF);
-            TR::Register *maskVec = cg->allocateRegister(TR_VRF);
+            shiftModReg = cg->allocateVectorRegister();
+            TR::Register *maskVec = cg->allocateVectorRegister();
             TR::TreeEvaluator::loadConstant(node, shiftMask, TR_RematerializableInt, cg, tmpReg);
             OP::Mnemonic movOp = (et == TR::Int64) ? OP::MOVQRegReg8 : OP::MOVDRegReg4;
             Inst_RegReg(movOp, node, maskVec, tmpReg, cg);
@@ -5677,8 +5673,7 @@ TR::Register *OMR::X86::TreeEvaluator::floatingPointBinaryArithmeticEvaluator(TR
 
     TR::Register *operandReg0 = cg->evaluate(operandNode0);
     TR::Register *operandReg1 = useRegMemForm ? NULL : cg->evaluate(operandNode1);
-    TR::Register *resultReg = cg->allocateRegister(operandReg0->getKind());
-    resultReg->setIsSinglePrecision(operandReg0->isSinglePrecision());
+    TR::Register *resultReg = cg->allocateVectorRegister(operandReg0->getVRFLengthInBytes());
 
     OP::Mnemonic opCode = useRegMemForm ? BinaryArithmeticOpCodesForMem[arithmetic][type]
                                         : BinaryArithmeticOpCodesForReg[arithmetic][type];
@@ -5976,7 +5971,7 @@ TR::Register *OMR::X86::TreeEvaluator::mAnyTrueEvaluator(TR::Node *node, TR::Cod
         }
     } else {
         if (cmpMaskNode && !cmpMaskIsConstTrue) {
-            TR::Register *tmpVRF = cg->allocateRegister(TR_VRF);
+            TR::Register *tmpVRF = cg->allocateVectorRegister();
             TR::InstOpCode andOpcode = OP::PANDRegReg;
             OMR::X86::Encoding andEncoding
                 = andOpcode.getSIMDEncoding(&cg->comp()->target().cpu, maskType.getVectorLength());
@@ -6095,7 +6090,8 @@ TR::Register *OMR::X86::TreeEvaluator::msplatsEvaluator(TR::Node *node, TR::Code
     TR::DataType dt = node->getOpCode().getVectorResultDataType();
     int32_t numLanes = dt.getVectorNumLanes();
 
-    TR::Register *resultReg = cg->allocateRegister(cg->supportsOpMaskRegisters() ? TR_VMR : TR_VRF);
+    TR::Register *resultReg
+        = cg->supportsOpMaskRegisters() ? cg->allocateRegister(TR_VMR) : cg->allocateVectorRegister();
 
 #ifndef TR_TARGET_64BIT
     TR_ASSERT_FATAL(false, "msplatsEvaluator is only supported on 64-bit");
@@ -6247,11 +6243,11 @@ void OMR::X86::TreeEvaluator::vectorMaskToGPRHelper(TR::Node *node, TR::DataType
                     = xorInstruction.getSIMDEncoding(&cg->comp()->target().cpu, type.getVectorLength());
                 OMR::X86::Encoding movEncoding
                     = movInstruction.getSIMDEncoding(&cg->comp()->target().cpu, type.getVectorLength());
-                packedMaskReg = cg->allocateRegister(TR_VRF);
+                packedMaskReg = cg->allocateVectorRegister();
 
                 if (packEncoding != OMR::X86::Legacy && xorEncoding != OMR::X86::Legacy
                     && type.getVectorLength() == TR::VectorLength256) {
-                    TR::Register *tmpReg = cg->allocateRegister(TR_VRF);
+                    TR::Register *tmpReg = cg->allocateVectorRegister();
 
                     Inst_RegRegImm(OP::VEXTRACTF128RegRegImm1, node, tmpReg, maskReg, 1, cg, OMR::X86::VEX_L256);
                     Inst_RegRegReg(packInstruction.getMnemonic(), node, packedMaskReg, maskReg, tmpReg, cg,
@@ -6266,7 +6262,7 @@ void OMR::X86::TreeEvaluator::vectorMaskToGPRHelper(TR::Node *node, TR::DataType
                 } else {
                     // 3 operand instruction not available
                     TR_ASSERT_FATAL(type.getVectorLength() == TR::VectorLength128, "Unexpected vector length");
-                    TR::Register *zeroReg = cg->allocateRegister(TR_VRF);
+                    TR::Register *zeroReg = cg->allocateVectorRegister();
 
                     Inst_RegReg(movInstruction.getMnemonic(), node, packedMaskReg, maskReg, cg, movEncoding);
                     Inst_RegReg(xorInstruction.getMnemonic(), node, zeroReg, zeroReg, cg, xorEncoding);
@@ -6337,7 +6333,8 @@ TR::Register *OMR::X86::TreeEvaluator::binaryMaskEvaluator(TR::Node *node, TR::C
     TR::Node *rhsNode = node->getSecondChild();
     TR::Register *lhsReg = cg->evaluate(lhsNode);
     TR::Register *rhsReg = cg->evaluate(rhsNode);
-    TR::Register *resultReg = cg->allocateRegister(lhsReg->getKind());
+    TR::Register *resultReg = (lhsReg->getKind() == TR_VMR) ? cg->allocateRegister(TR_VMR)
+                                                            : cg->allocateVectorRegister(lhsReg->getVRFLengthInBytes());
     TR::InstOpCode vectorOpcode = OP::bad;
     TR::InstOpCode maskOpcode = OP::bad;
     bool avx512BW = cg->comp()->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512BW);
@@ -6411,7 +6408,7 @@ TR::Register *OMR::X86::TreeEvaluator::mloadiFromArrayEvaluator(TR::Node *node, 
     TR::MemoryReference *sourceMR = MRef_node(node, cg);
 
     // load numBytes (numLanes) raw bytes (1 byte per lane) into tmpReg
-    TR::Register *tmpReg = cg->allocateRegister(TR_VRF);
+    TR::Register *tmpReg = cg->allocateVectorRegister();
     switch (numBytes) {
         case 2: {
             // no 2-byte SIMD load - use GPR zero-extend then move to XMM
@@ -6468,7 +6465,7 @@ TR::Register *OMR::X86::TreeEvaluator::mloadiFromArrayEvaluator(TR::Node *node, 
 
     // compute result = 0 - tmpReg per lane -> all-ones (true) or all-zeros (false)
     // Float/Double use same-width integer sub (Int32/Int64) not SUBPS/SUBPD
-    TR::Register *result = cg->allocateRegister(TR_VRF);
+    TR::Register *result = cg->allocateVectorRegister();
     TR::InstOpCode xorOpcode = OP::PXORRegReg;
     TR::DataType integralEt = (et == TR::Float) ? TR::Int32 : (et == TR::Double) ? TR::Int64 : et;
     TR::InstOpCode subOp = VectorBinaryArithmeticOpCodesForReg[BinaryArithmeticSub][integralEt - 1];
@@ -6492,7 +6489,7 @@ static void narrowPack(TR::Node *node, TR::Register *result, TR::InstOpCode::Mne
     TR::InstOpCode::Mnemonic xorOpcode, TR::VectorLength vl, TR::CodeGenerator *cg)
 {
     TR_ASSERT_FATAL(vl == TR::VectorLength128, "narrowPack only supports 128-bit vectors");
-    TR::Register *reg = cg->allocateRegister(TR_VRF);
+    TR::Register *reg = cg->allocateVectorRegister();
     OMR::X86::Encoding xorEnc
         = TR::InstOpCode(xorOpcode).getSIMDEncoding(&cg->comp()->target().cpu, TR::VectorLength128);
     Inst_RegReg(xorOpcode, node, reg, reg, cg, xorEnc);
@@ -6518,7 +6515,7 @@ TR::Register *OMR::X86::TreeEvaluator::mstoreiToArrayEvaluator(TR::Node *node, T
 
     // clamp each lane to 0xFF (true) or 0x00 (false) via result = 0 - storeValReg
     // Float/Double use same-width integer sub (Int32/Int64) not SUBPS/SUBPD
-    TR::Register *result = cg->allocateRegister(TR_VRF);
+    TR::Register *result = cg->allocateVectorRegister();
     TR::InstOpCode xorOpcode = OP::PXORRegReg;
 
     TR::DataType integralEt = (et == TR::Float) ? TR::Int32 : (et == TR::Double) ? TR::Int64 : et;
@@ -6682,7 +6679,7 @@ TR::Register *OMR::X86::TreeEvaluator::vfmaEvaluator(TR::Node *node, TR::CodeGen
     TR::Node *rightNode = node->getChild(2);
     TR::Node *maskNode = node->getOpCode().isVectorMasked() ? node->getChild(3) : NULL;
 
-    TR::Register *resultReg = cg->allocateRegister(TR_VRF);
+    TR::Register *resultReg = cg->allocateVectorRegister();
     node->setRegister(resultReg);
 
     TR::InstOpCode movOpcode = OP::MOVDQURegReg;
@@ -6717,7 +6714,7 @@ TR::Register *OMR::X86::TreeEvaluator::vfmaEvaluator(TR::Node *node, TR::CodeGen
             "No supported encoding method for multiplication opcode");
         TR_ASSERT_FATAL(addEncoding != OMR::X86::Encoding::Bad, "No supported encoding method for addition opcode");
 
-        TR::Register *tmpResultReg = maskReg ? cg->allocateRegister(TR_VRF) : resultReg;
+        TR::Register *tmpResultReg = maskReg ? cg->allocateVectorRegister() : resultReg;
 
         if (mulEncoding == OMR::X86::Legacy) {
             Inst_RegReg(movOpcode.getMnemonic(), node, tmpResultReg, leftReg, cg, movOpcodeEncoding);
@@ -6747,7 +6744,7 @@ TR::Register *OMR::X86::TreeEvaluator::maskReductionIdentity(TR::Node *node, TR:
     TR::Node *child = node->getFirstChild();
     TR::DataType et = child->getDataType().getVectorElementType();
     TR::VectorLength vl = child->getDataType().getVectorLength();
-    TR::Register *identityReg = cg->allocateRegister(TR_VRF);
+    TR::Register *identityReg = cg->allocateVectorRegister();
     TR::ILOpCode opcode = node->getOpCode();
     uint64_t identityValue = 0;
     size_t elementSize = 0;
@@ -6870,10 +6867,9 @@ TR::Register *OMR::X86::TreeEvaluator::SIMDreductionEvaluator(TR::Node *node, TR
         child->getDataType(), false);
     bool needsNaNHandling = dt.isFloatingPoint() && (op == TR::vreductionMax || op == TR::vreductionMin);
 
-    TR::Register *workingReg = cg->allocateRegister(TR_VRF);
-    TR::Register *resultVRF = cg->allocateRegister(TR_VRF);
-    TR::Register *fprReg = dt.isFloatingPoint() ? cg->allocateRegister(TR_FPR) : NULL;
-    TR::Register *tmpNaNReg = needsNaNHandling ? cg->allocateRegister(TR_VRF) : NULL;
+    TR::Register *workingReg = cg->allocateVectorRegister();
+    TR::Register *resultVRF = cg->allocateVectorRegister();
+    TR::Register *tmpNaNReg = needsNaNHandling ? cg->allocateVectorRegister() : NULL;
     TR::Register *rSrcReg = NULL;
 
     TR_ASSERT_FATAL_WITH_NODE(node, regOpcode.getMnemonic() != OP::bad, "No opcode for vector reduction");
@@ -6884,7 +6880,7 @@ TR::Register *OMR::X86::TreeEvaluator::SIMDreductionEvaluator(TR::Node *node, TR
         TR::Node *maskChild = node->getSecondChild();
         TR::Register *maskChildReg = cg->evaluate(maskChild);
         TR::Register *identityReg = maskReductionIdentity(node, cg);
-        TR::Register *tmpReg = cg->allocateRegister(TR_VRF);
+        TR::Register *tmpReg = cg->allocateVectorRegister();
 
         Inst_RegReg(movOpcode.getMnemonic(), node, tmpReg, inputVectorReg, cg,
             movOpcode.getSIMDEncoding(&cg->comp()->target().cpu, vl));
@@ -6982,20 +6978,28 @@ TR::Register *OMR::X86::TreeEvaluator::SIMDreductionEvaluator(TR::Node *node, TR
         return intReg;
     }
 
-    // Since result register is a VRF, we need to allocate an FPR and copy value
-    // This will waste an instruction but should prevent a bug in CG
-    node->setRegister(fprReg);
+    TR_ASSERT_FATAL(dt.isFloatingPoint(), "Expecting floating point result");
+
+    TR::Register *vrfReg;
+    TR::InstOpCode movOpCode;
 
     if (dt == TR::Double) {
-        Inst_RegReg(OP::MOVSDRegReg, node, fprReg, resultVRF, cg);
+        vrfReg = cg->allocateScalarDoublePrecisionRegister();
+        movOpCode = OP::MOVSDRegReg;
     } else {
-        fprReg->setIsSinglePrecision();
-        Inst_RegReg(OP::MOVSSRegReg, node, fprReg, resultVRF, cg);
+        vrfReg = cg->allocateScalarSinglePrecisionRegister();
+        movOpCode = OP::MOVSSRegReg;
     }
+
+    Inst_RegReg(movOpCode.getMnemonic(), node, vrfReg, resultVRF, cg);
+
+    // Since result register is a VRF, we need to allocate a scalar VRF and copy value
+    // This will waste an instruction but should prevent a bug in CG
+    node->setRegister(vrfReg);
 
     cg->stopUsingRegister(resultVRF);
 
-    return fprReg;
+    return vrfReg;
 }
 
 TR::Register *OMR::X86::TreeEvaluator::unaryVectorMaskHelper(TR::InstOpCode opcode, OMR::X86::Encoding encoding,
@@ -7003,7 +7007,7 @@ TR::Register *OMR::X86::TreeEvaluator::unaryVectorMaskHelper(TR::InstOpCode opco
 {
     TR_ASSERT_FATAL(encoding != OMR::X86::Bad, "No suitable encoding method for opcode");
     bool vectorMask = maskReg->getKind() == TR_VRF;
-    TR::Register *tmpReg = vectorMask ? cg->allocateRegister(TR_VRF) : NULL;
+    TR::Register *tmpReg = vectorMask ? cg->allocateVectorRegister() : NULL;
 
     if (encoding == OMR::X86::Legacy || vectorMask) {
         Inst_RegReg(opcode.getMnemonic(), node, tmpReg, valueReg, cg, encoding);
@@ -7030,7 +7034,7 @@ TR::Register *OMR::X86::TreeEvaluator::binaryVectorMaskHelper(TR::InstOpCode opc
     Inst_RegReg(OP::MOVDQURegReg, node, resultReg, lhsReg, cg, encoding);
 
     if (maskTypeMismatch && !vectorMask) {
-        TR::Register *tmpReg = cg->allocateRegister(TR_VRF);
+        TR::Register *tmpReg = cg->allocateVectorRegister();
         Inst_RegRegReg(opcode.getMnemonic(), node, tmpReg, lhsReg, rhsReg, cg, encoding);
         vectorMergeMaskHelper(node, resultReg, tmpReg, maskReg, cg);
         cg->stopUsingRegister(tmpReg);
@@ -7039,7 +7043,7 @@ TR::Register *OMR::X86::TreeEvaluator::binaryVectorMaskHelper(TR::InstOpCode opc
         Inst_RegMaskRegReg(opcode.getMnemonic(), node, resultReg, maskReg, lhsReg, rhsReg, cg, encoding);
         return resultReg;
     } else {
-        TR::Register *tmpReg = cg->allocateRegister(TR_VRF);
+        TR::Register *tmpReg = cg->allocateVectorRegister();
         Inst_RegReg(OP::MOVDQURegReg, node, tmpReg, lhsReg, cg, encoding);
         Inst_RegReg(opcode.getMnemonic(), node, tmpReg, rhsReg, cg, encoding);
         TR_ASSERT_FATAL(vectorMask, "Native vector masking not supported");
@@ -7058,7 +7062,7 @@ TR::Register *OMR::X86::TreeEvaluator::ternaryVectorMaskHelper(TR::InstOpCode op
     TR_ASSERT_FATAL(encoding != OMR::X86::Bad, "No suitable encoding method for opcode");
     TR_ASSERT_FATAL(encoding != OMR::X86::Legacy, "Legacy SSE encoding does not support 3-operand instructions");
     bool vectorMask = maskReg->getKind() == TR_VRF;
-    TR::Register *tmpReg = vectorMask ? cg->allocateRegister(TR_VRF) : NULL;
+    TR::Register *tmpReg = vectorMask ? cg->allocateVectorRegister() : NULL;
 
     Inst_RegReg(OP::MOVDQURegReg, node, resultReg, lhsReg, cg, encoding);
 
@@ -7196,7 +7200,7 @@ TR::Register *OMR::X86::TreeEvaluator::arrayToVectorMaskHelper(TR::Node *node, T
     }
 
     TR::Register *valueNodeReg = cg->evaluate(valueNode);
-    TR::Register *tmpVectorReg = cg->allocateRegister(TR_VRF);
+    TR::Register *tmpVectorReg = cg->allocateVectorRegister();
     TR::Register *valueReg = valueNodeReg;
 
     // Evaluate boolean array into a register.
@@ -7235,7 +7239,7 @@ TR::Register *OMR::X86::TreeEvaluator::arrayToVectorMaskHelper(TR::Node *node, T
         node->setRegister(result);
         return result;
     } else {
-        TR::Register *result = cg->allocateRegister(TR_VRF);
+        TR::Register *result = cg->allocateVectorRegister();
         TR::InstOpCode xorOpcode = OP::PXORRegReg;
         TR::InstOpCode subOp = VectorBinaryArithmeticOpCodesForReg[BinaryArithmeticSub][integralType - 1];
         // To compute the vector mask of all zeros or all ones, we compute "0 - (boolean mask)"
@@ -7270,11 +7274,11 @@ TR::Register *OMR::X86::TreeEvaluator::vmulEvaluator(TR::Node *node, TR::CodeGen
 
         TR::Register *lhsReg = cg->evaluate(lhsNode);
         TR::Register *rhsReg = cg->evaluate(rhsNode);
-        TR::Register *resultReg = cg->allocateRegister(TR_VRF);
-        TR::Register *zeroReg = cg->allocateRegister(TR_VRF);
-        TR::Register *lhsTmpReg = cg->allocateRegister(TR_VRF);
-        TR::Register *rhsTmpReg = cg->allocateRegister(TR_VRF);
-        TR::Register *maskReg = cg->allocateRegister(TR_VRF);
+        TR::Register *resultReg = cg->allocateVectorRegister();
+        TR::Register *zeroReg = cg->allocateVectorRegister();
+        TR::Register *lhsTmpReg = cg->allocateVectorRegister();
+        TR::Register *rhsTmpReg = cg->allocateVectorRegister();
+        TR::Register *maskReg = cg->allocateVectorRegister();
         TR::Register *gprTmpReg = cg->allocateRegister(TR_GPR);
 
         TR::InstOpCode xorOpcode = OP::PXORRegReg;
@@ -7672,10 +7676,10 @@ TR::Register *OMR::X86::TreeEvaluator::vrolEvaluator(TR::Node *node, TR::CodeGen
         TR::Register *rotateReg = cg->evaluate(rotateNode);
         TR::Register *maskReg = maskNode != NULL ? cg->evaluate(maskNode) : NULL;
         TR::Register *gprTmpReg = cg->allocateRegister();
-        TR::Register *vecTmpReg = cg->allocateRegister(TR_VRF);
-        TR::Register *vecTmp2Reg = cg->allocateRegister(TR_VRF);
-        TR::Register *vecZeroReg = cg->allocateRegister(TR_VRF);
-        TR::Register *resultReg = cg->allocateRegister(TR_VRF);
+        TR::Register *vecTmpReg = cg->allocateVectorRegister();
+        TR::Register *vecTmp2Reg = cg->allocateVectorRegister();
+        TR::Register *vecZeroReg = cg->allocateVectorRegister();
+        TR::Register *resultReg = cg->allocateVectorRegister();
 
         // Compute rotate using shift opcodes
         //
@@ -7813,7 +7817,7 @@ TR::Register *OMR::X86::TreeEvaluator::vbitselectEvaluator(TR::Node *node, TR::C
     TR::Register *falseReg = cg->evaluate(falseChild);
     TR::Register *trueReg = cg->evaluate(trueChild);
     TR::Register *maskReg = cg->evaluate(maskChild);
-    TR::Register *resultReg = cg->allocateRegister(TR_VRF);
+    TR::Register *resultReg = cg->allocateVectorRegister();
 
     TR_ASSERT_FATAL(et.isIntegral(), "vbitselect is for integer operations");
 
@@ -7862,7 +7866,7 @@ TR::Register *OMR::X86::TreeEvaluator::vblendEvaluator(TR::Node *node, TR::CodeG
     TR::Register *lhsReg = cg->evaluate(lhsNode);
     TR::Register *rhsReg = cg->evaluate(rhsNode);
     TR::Register *maskReg = cg->evaluate(maskNode);
-    TR::Register *resultReg = cg->allocateRegister(TR_VRF);
+    TR::Register *resultReg = cg->allocateVectorRegister();
 
     TR::InstOpCode xorOpcode = OP::PXORRegReg;
     TR::InstOpCode andOpcode = OP::PANDRegReg;
@@ -7907,7 +7911,7 @@ TR::Register *OMR::X86::TreeEvaluator::vblendEvaluator(TR::Node *node, TR::CodeG
         }
 
         OMR::X86::Encoding m2vEncoding = m2vOpcode.getSIMDEncoding(&cg->comp()->target().cpu, vl);
-        TR::Register *tmpVectorReg = cg->allocateRegister(TR_VRF);
+        TR::Register *tmpVectorReg = cg->allocateVectorRegister();
 
         Inst_RegReg(m2vOpcode.getMnemonic(), node, tmpVectorReg, maskReg, cg, m2vEncoding);
         Inst_RegReg(andOpcode.getMnemonic(), node, resultReg, tmpVectorReg, cg, xorEncoding);

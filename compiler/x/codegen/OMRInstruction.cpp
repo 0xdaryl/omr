@@ -154,7 +154,7 @@ void OMR::X86::Instruction::assignRegisters()
             machine->setGPRWeightsFromAssociations();
         }
 
-        if (cg()->getRegisterKindsToAssign() & TR_FPR_Mask) {
+        if (cg()->getRegisterKindsToAssign() & TR_VRF_Mask) {
             TR::Machine *machine = cg()->machine();
 
             // Clear existing XMM associations
@@ -172,7 +172,7 @@ void OMR::X86::Instruction::assignRegisters()
             for (auto j = 0U; j < getDependencyConditions()->getNumPostConditions(); ++j) {
                 TR::RegisterDependency *dep = depGroup->getRegisterDependency(j);
                 TR::Register *vr = dep->getRegister();
-                if (vr && (vr->getKind() == TR_FPR || vr->getKind() == TR_VRF)) {
+                if (vr && (vr->getKind() == TR_VRF)) {
                     machine->setVirtualAssociatedWithReal(dep->getRealRegister(), vr);
                 }
             }

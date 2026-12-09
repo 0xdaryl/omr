@@ -356,8 +356,7 @@ TR::Register *OMR::X86::TreeEvaluator::lookupEvaluator(TR::Node *node, TR::CodeG
                     if (globalReg->getKind() == TR_GPR && highGlobalRegNum < 0 && (globalReg == selectorReg)) {
                         depsRegisterIndex = (TR::RealRegister::RegNum)cg->getGlobalRegister(globalRegNum);
                         selectorRegInGlRegDeps = true;
-                    } else if (globalReg->getKind() == TR_GPR || globalReg->getKind() == TR_FPR
-                        || globalReg->getKind() == TR_VRF) {
+                    } else if (globalReg->getKind() == TR_GPR || globalReg->getKind() == TR_VRF) {
                         TR::RegisterPair *globalRegPair = globalReg->getRegisterPair();
                         TR::RealRegister::RegNum registerIndex
                             = (TR::RealRegister::RegNum)cg->getGlobalRegister(globalRegNum);

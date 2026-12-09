@@ -842,6 +842,16 @@ public:
     // clobberable register if necessary
     TR::Register *gprClobberEvaluate(TR::Node *node, OP::Mnemonic movRegRegOpCode);
 
+    TR::Register *allocateRegister(TR_RegisterKinds rk = TR_GPR);
+    TR::Register *allocateScalarDoublePrecisionRegister();
+    TR::Register *allocateScalarSinglePrecisionRegister();
+    TR::Register *allocateVectorRegister(int32_t vectorLength);
+    TR::Register *allocateVectorRegister();
+
+    void setDefaultVRFLength();
+
+    int32_t getDefaultVRFLength() { return _defaultVRFLength; }
+
     TR_OutlinedInstructions *findOutlinedInstructionsFromLabel(TR::LabelSymbol *label);
     TR_OutlinedInstructions *findOutlinedInstructionsFromMergeLabel(TR::LabelSymbol *label);
 
@@ -939,6 +949,8 @@ private:
     int32_t _instructionPatchAlignmentBoundary;
     int32_t _PicSlotCount;
     int32_t _lowestCommonCodePatchingAlignmentBoundary;
+
+    int32_t _defaultVRFLength;
 
     TR_X86PaddingTable *_paddingTable;
 

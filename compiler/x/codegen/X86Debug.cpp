@@ -2092,8 +2092,13 @@ const char *TR_Debug::getName(uint32_t realRegisterIndex, TR_RegisterSizes size)
 
 const char *TR_Debug::getName(TR::RealRegister *reg, TR_RegisterSizes size)
 {
-    if ((reg->getKind() == TR_FPR && size != TR_VectorReg256 && size != TR_VectorReg512) || reg->getKind() == TR_VRF)
-        size = TR_QuadWordReg;
+    if (reg->getKind() == TR_VRF) {
+        // Report all vector registers as XMMs unless a wider vector length was specified
+        //
+        if ((size != TR_VectorReg256) && (size != TR_VectorReg512)) {
+            size = TR_QuadWordReg;
+        }
+    }
 
     return getName(reg->getRegisterNumber(), size);
 }

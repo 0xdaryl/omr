@@ -633,7 +633,7 @@ int32_t OMR::X86::Linkage::numArgumentRegisters(TR_RegisterKinds kind)
     switch (kind) {
         case TR_GPR:
             return self()->getProperties().getNumIntegerArgumentRegisters();
-        case TR_FPR:
+        case TR_VRF:
             return self()->getProperties().getNumFloatArgumentRegisters();
         default:
             return 0;
@@ -642,7 +642,7 @@ int32_t OMR::X86::Linkage::numArgumentRegisters(TR_RegisterKinds kind)
 
 TR_RegisterKinds OMR::X86::Linkage::movRegisterKind(TR_MovDataTypes mdt)
 {
-    return self()->isFloat(mdt) ? TR_FPR : TR_GPR;
+    return self()->isFloat(mdt) ? TR_VRF : TR_GPR;
 }
 
 TR_MovDataTypes OMR::X86::Linkage::paramMovType(TR::ParameterSymbol *param)

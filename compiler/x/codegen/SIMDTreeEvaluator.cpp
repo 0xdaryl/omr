@@ -56,7 +56,7 @@ TR::Register *OMR::X86::TreeEvaluator::SIMDRegLoadEvaluator(TR::Node *node, TR::
 {
     TR::Register *globalReg = node->getRegister();
     if (!globalReg) {
-        globalReg = cg->allocateRegister(TR_VRF);
+        globalReg = cg->allocateVectorRegister();
         node->setRegister(globalReg);
     }
     return globalReg;
@@ -121,7 +121,7 @@ TR::Register *OMR::X86::TreeEvaluator::SIMDloadEvaluator(TR::Node *node, TR::Cod
     TR::Compilation *comp = cg->comp();
     TR::MemoryReference *tempMR = MRef_node(node, cg);
     tempMR = ConvertToPatchableMemoryReference(tempMR, node, cg);
-    TR::Register *resultReg = cg->allocateRegister(TR_VRF);
+    TR::Register *resultReg = cg->allocateVectorRegister();
     TR::Node *maskNode = node->getOpCode().isVectorMasked() ? node->getChild(1) : NULL;
     TR::Register *maskReg = node->getOpCode().isVectorMasked() ? cg->evaluate(maskNode) : NULL;
 
@@ -290,7 +290,7 @@ TR::Register *OMR::X86::TreeEvaluator::SIMDsplatsEvaluator(TR::Node *node, TR::C
     TR::Register *childReg = cg->evaluate(childNode);
     TR::DataType et = node->getDataType().getVectorElementType();
     TR::VectorLength vl = node->getDataType().getVectorLength();
-    TR::Register *resultReg = cg->allocateRegister(TR_VRF);
+    TR::Register *resultReg = cg->allocateVectorRegister();
     bool broadcast64 = et.isInt64() || et.isDouble();
 
     switch (et) {
@@ -301,7 +301,7 @@ TR::Register *OMR::X86::TreeEvaluator::SIMDsplatsEvaluator(TR::Node *node, TR::C
             break;
         case TR::Int64:
             if (comp->target().is32Bit()) {
-                TR::Register *tempVectorReg = cg->allocateRegister(TR_VRF);
+                TR::Register *tempVectorReg = cg->allocateVectorRegister();
                 Inst_RegReg(OP::MOVDRegReg4, node, tempVectorReg, childReg->getHighOrder(), cg);
                 Inst_RegImm(OP::PSLLQRegImm1, node, tempVectorReg, 0x20, cg);
                 Inst_RegReg(OP::MOVDRegReg4, node, resultReg, childReg->getLowOrder(), cg);
@@ -365,11 +365,11 @@ TR::Register *OMR::X86::TreeEvaluator::SIMDvgetelemEvaluator(TR::Node *node, TR:
             break;
         case TR::Float:
             elementCount = 4;
-            resReg = cg->allocateSinglePrecisionRegister(TR_FPR);
+            resReg = cg->allocateScalarSinglePrecisionRegister();
             break;
         case TR::Double:
             elementCount = 2;
-            resReg = cg->allocateRegister(TR_FPR);
+            resReg = cg->allocateScalarDoublePrecisionRegister();
             break;
         default:
             TR_ASSERT(false, "unrecognized vector type %s in SIMDvgetelemEvaluator.\n",
@@ -395,11 +395,11 @@ TR::Register *OMR::X86::TreeEvaluator::SIMDvgetelemEvaluator(TR::Node *node, TR:
             /*
              * the value to be read (indicated by shufconst) from srcVectorReg is splatted into all 4 slots in the
              * dstReg this puts the value we want in the least significant bits and the other bits should never be read.
-             * for float, dstReg and resReg are the same because PSHUFD can work directly with TR_FPR registers
+             * for float, dstReg and resReg are the same because PSHUFD can work directly with TR_VRF registers
              * for Int32, the result needs to be moved from the dstReg to a TR_GPR resReg.
              */
             if (TR::Int32 == firstChild->getDataType().getVectorElementType()) {
-                dstReg = cg->allocateRegister(TR_VRF);
+                dstReg = cg->allocateVectorRegister();
             } else // TR::VectorFloat == firstChild->getDataType()
             {
                 dstReg = resReg;
@@ -422,11 +422,11 @@ TR::Register *OMR::X86::TreeEvaluator::SIMDvgetelemEvaluator(TR::Node *node, TR:
         } else // 2 == elementCount
         {
             /*
-             * for double, dstReg and resReg are the same because PSHUFD can work directly with TR_FPR registers
+             * for double, dstReg and resReg are the same because PSHUFD can work directly with TR_VRF registers
              * for Int64, the result needs to be moved from the dstReg to a TR_GPR resReg.
              */
             if (TR::Int64 == firstChild->getDataType().getVectorElementType()) {
-                dstReg = cg->allocateRegister(TR_VRF);
+                dstReg = cg->allocateVectorRegister();
             } else // TR::Double == firstChild->getDataType().getVectorElementType()
             {
                 dstReg = resReg;

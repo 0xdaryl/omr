@@ -417,10 +417,10 @@ void OMR::X86::CodeGenerator::initializeX86(TR::Compilation *comp)
 
     self()->addSupportedLiveRegisterKind(TR_GPR);
     self()->setLiveRegisters(new (self()->trHeapMemory()) TR_LiveRegisters(comp), TR_GPR);
-    self()->addSupportedLiveRegisterKind(TR_FPR);
-    self()->setLiveRegisters(new (self()->trHeapMemory()) TR_LiveRegisters(comp), TR_FPR);
     self()->addSupportedLiveRegisterKind(TR_VRF);
     self()->setLiveRegisters(new (self()->trHeapMemory()) TR_LiveRegisters(comp), TR_VRF);
+
+    self()->setDefaultVRFLength();
 
     if (!TR::Compiler->om.canGenerateArraylets()) {
         static const bool disableArrayCmp = feGetEnv("TR_DisableArrayCmp") != NULL;
@@ -2238,12 +2238,12 @@ TR::Register *OMR::X86::CodeGenerator::shortClobberEvaluate(TR::Node *node)
 TR::Register *OMR::X86::CodeGenerator::floatClobberEvaluate(TR::Node *node)
 {
     if (node->getReferenceCount() > 1) {
-        TR::Register *temp = self()->evaluate(node);
-        TR::Register *targetRegister = self()->allocateSinglePrecisionRegister(temp->getKind());
+        TR::Register *tempVRFReg = self()->evaluate(node);
+        TR::Register *targetVRFReg = self()->allocateScalarSinglePrecisionRegister();
 
-        Inst_RegReg(OP::MOVAPSRegReg, node, targetRegister, temp, self());
+        Inst_RegReg(OP::MOVAPSRegReg, node, targetVRFReg, tempVRFReg, self());
 
-        return targetRegister;
+        return targetVRFReg;
     } else {
         return self()->evaluate(node);
     }
@@ -2252,12 +2252,12 @@ TR::Register *OMR::X86::CodeGenerator::floatClobberEvaluate(TR::Node *node)
 TR::Register *OMR::X86::CodeGenerator::doubleClobberEvaluate(TR::Node *node)
 {
     if (node->getReferenceCount() > 1) {
-        TR::Register *temp = self()->evaluate(node);
-        TR::Register *targetRegister = self()->allocateRegister(temp->getKind());
+        TR::Register *tempVRFReg = self()->evaluate(node);
+        TR::Register *targetVRFReg = self()->allocateScalarDoublePrecisionRegister();
 
-        Inst_RegReg(OP::MOVAPDRegReg, node, targetRegister, temp, self());
+        Inst_RegReg(OP::MOVAPDRegReg, node, targetVRFReg, tempVRFReg, self());
 
-        return targetRegister;
+        return targetVRFReg;
     } else {
         return self()->evaluate(node);
     }
@@ -2273,6 +2273,53 @@ TR_OutlinedInstructions *OMR::X86::CodeGenerator::findOutlinedInstructionsFromLa
     }
 
     return NULL;
+}
+
+TR::Register *OMR::X86::CodeGenerator::allocateVectorRegister(int32_t vectorLength)
+{
+    TR::Register *vrfReg = OMR::CodeGenerator::allocateRegister(TR_VRF);
+    vrfReg->setVRFLengthInBytes(vectorLength);
+    return vrfReg;
+}
+
+TR::Register *OMR::X86::CodeGenerator::allocateVectorRegister()
+{
+    return self()->allocateVectorRegister(self()->getDefaultVRFLength());
+}
+
+TR::Register *OMR::X86::CodeGenerator::allocateScalarSinglePrecisionRegister()
+{
+    return self()->allocateVectorRegister(4);
+}
+
+TR::Register *OMR::X86::CodeGenerator::allocateScalarDoublePrecisionRegister()
+{
+    return self()->allocateVectorRegister(8);
+}
+
+TR::Register *OMR::X86::CodeGenerator::allocateRegister(TR_RegisterKinds rk)
+{
+    if (rk == TR_VRF) {
+        return self()->allocateVectorRegister();
+    } else {
+        return OMR::CodeGenerator::allocateRegister(rk);
+    }
+}
+
+void OMR::X86::CodeGenerator::setDefaultVRFLength()
+{
+    int32_t vl;
+    if (comp()->target().cpu.supportsAVX()) {
+        if (comp()->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512F)) {
+            vl = 64;
+        } else {
+            vl = 32;
+        }
+    } else {
+        vl = 16;
+    }
+
+    _defaultVRFLength = vl;
 }
 
 TR_OutlinedInstructions *OMR::X86::CodeGenerator::findOutlinedInstructionsFromMergeLabel(TR::LabelSymbol *label)

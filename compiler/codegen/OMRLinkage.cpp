@@ -45,7 +45,11 @@ bool OMR::Linkage::hasToBeOnStack(TR::ParameterSymbol *parm)
 TR_RegisterKinds OMR::Linkage::argumentRegisterKind(TR::Node *argumentNode)
 {
     if (argumentNode->getOpCode().isFloatingPoint())
+#if defined(TR_TARGET_X86)
+        return TR_VRF;
+#else
         return TR_FPR;
+#endif
     else if (argumentNode->getOpCode().isVectorResult())
         return TR_VRF;
     else

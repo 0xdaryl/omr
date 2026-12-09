@@ -783,18 +783,6 @@ void TR::X86RegRegInstruction::assignRegisters()
         }
     }
 
-    // If both operands to an SSE conversion routine are the same XMMR,
-    // the type of the register needs to be flipped to that of the source
-    // operand during the backward pass, so that preceding code will see
-    // the correct type.
-    //
-    if (firstRegister == secondRegister) {
-        if (opCode == OP::CVTSS2SDRegReg)
-            secondRegister->setIsSinglePrecision(true);
-        else if (opCode == OP::CVTSD2SSRegReg)
-            secondRegister->setIsSinglePrecision(false);
-    }
-
     if (getDependencyConditions()) {
         getTargetRegister()->block();
         getSourceRegister()->block();
@@ -1733,7 +1721,7 @@ void TR::X86MemInstruction::assignRegisters()
     }
 
 #ifdef J9_PROJECT_SPECIFIC
-    if (cg()->getRegisterKindsToAssign() & (TR_FPR_Mask | TR_VRF_Mask)) {
+    if (cg()->getRegisterKindsToAssign() & TR_VRF_Mask) {
         TR::UnresolvedDataSnippet *snippet = getMemoryReference()->getUnresolvedDataSnippet();
         if (snippet) {
             snippet->setHasLiveXMMRegisters((cg()->machine()->fpGetNumberOfLiveXMMRs() > 0) ? true : false);
@@ -1960,7 +1948,7 @@ void TR::X86MemRegInstruction::assignRegisters()
     }
 
 #ifdef J9_PROJECT_SPECIFIC
-    if (cg()->getRegisterKindsToAssign() & (TR_FPR_Mask | TR_VRF_Mask)) {
+    if (cg()->getRegisterKindsToAssign() & TR_VRF_Mask) {
         TR::UnresolvedDataSnippet *snippet = getMemoryReference()->getUnresolvedDataSnippet();
         if (snippet) {
             snippet->setHasLiveXMMRegisters((cg()->machine()->fpGetNumberOfLiveXMMRs() > 0) ? true : false);
@@ -2138,7 +2126,7 @@ void TR::X86MemMaskRegInstruction::assignRegisters()
     }
 
 #ifdef J9_PROJECT_SPECIFIC
-    if (cg()->getRegisterKindsToAssign() & (TR_FPR_Mask | TR_VRF_Mask)) {
+    if (cg()->getRegisterKindsToAssign() & TR_VRF_Mask) {
         TR::UnresolvedDataSnippet *snippet = getMemoryReference()->getUnresolvedDataSnippet();
         if (snippet) {
             snippet->setHasLiveXMMRegisters((cg()->machine()->fpGetNumberOfLiveXMMRs() > 0) ? true : false);
@@ -2369,7 +2357,7 @@ void TR::X86RegMemInstruction::assignRegisters()
         getDependencyConditions()->unblockPreConditionRegisters();
 
 #ifdef J9_PROJECT_SPECIFIC
-    if (cg()->getRegisterKindsToAssign() & (TR_FPR_Mask | TR_VRF_Mask)) {
+    if (cg()->getRegisterKindsToAssign() & TR_VRF_Mask) {
         TR::UnresolvedDataSnippet *snippet = getMemoryReference()->getUnresolvedDataSnippet();
         if (snippet) {
             snippet->setHasLiveXMMRegisters((cg()->machine()->fpGetNumberOfLiveXMMRs() > 0) ? true : false);
@@ -2477,7 +2465,7 @@ void TR::X86RegRegMemInstruction::assignRegisters()
                                                                     : TR_WordReg;
 
 #ifdef J9_PROJECT_SPECIFIC
-    if (cg()->getRegisterKindsToAssign() & (TR_FPR_Mask | TR_VRF_Mask)) {
+    if (cg()->getRegisterKindsToAssign() & TR_VRF_Mask) {
         TR::UnresolvedDataSnippet *snippet = getMemoryReference()->getUnresolvedDataSnippet();
         if (snippet) {
             snippet->setHasLiveXMMRegisters((cg()->machine()->fpGetNumberOfLiveXMMRs() > 0) ? true : false);
@@ -2651,7 +2639,7 @@ void TR::X86RegMaskMemInstruction::assignRegisters()
         getDependencyConditions()->unblockPreConditionRegisters();
 
 #ifdef J9_PROJECT_SPECIFIC
-    if (cg()->getRegisterKindsToAssign() & (TR_FPR_Mask | TR_VRF_Mask)) {
+    if (cg()->getRegisterKindsToAssign() & TR_VRF_Mask) {
         TR::UnresolvedDataSnippet *snippet = getMemoryReference()->getUnresolvedDataSnippet();
         if (snippet) {
             snippet->setHasLiveXMMRegisters((cg()->machine()->fpGetNumberOfLiveXMMRs() > 0) ? true : false);

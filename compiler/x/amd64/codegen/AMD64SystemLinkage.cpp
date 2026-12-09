@@ -519,7 +519,7 @@ TR::Register *TR::AMD64SystemLinkage::buildVolatileAndReturnDependencies(TR::Nod
         case TR::Float:
         case TR::Double:
             returnRegIndex = getProperties().getFloatReturnRegister();
-            returnKind = TR_FPR;
+            returnKind = TR_VRF;
             break;
 
         case TR::Aggregate:
@@ -536,13 +536,13 @@ TR::Register *TR::AMD64SystemLinkage::buildVolatileAndReturnDependencies(TR::Nod
         TR::RealRegister::RegNum regIndex = getProperties()._volatileRegisters[i];
 
         if (regIndex != returnRegIndex) {
-            TR_RegisterKinds rk = (i < getProperties()._numberOfVolatileGPRegisters) ? TR_GPR : TR_FPR;
+            TR_RegisterKinds rk = (i < getProperties()._numberOfVolatileGPRegisters) ? TR_GPR : TR_VRF;
 
             if (i >= TR::RealRegister::k0 && i <= TR::RealRegister::k7)
                 rk = TR_VMR;
 
-            TR::Register *dummy = cg()->allocateRegister(rk);
-            deps->addPostCondition(dummy, regIndex, cg());
+            TR::Register *dummyReg = cg()->allocateRegister(rk);
+            deps->addPostCondition(dummyReg, regIndex, cg());
 
             // Note that we don't setPlaceholderReg here.  If this volatile reg is also volatile
             // in the caller's linkage, then that flag doesn't matter much anyway.  If it's preserved
@@ -553,7 +553,7 @@ TR::Register *TR::AMD64SystemLinkage::buildVolatileAndReturnDependencies(TR::Nod
             // A scratch register is necessary to call the native without a trampoline.
             //
             if (callNode->getOpCode().isIndirect() || (regIndex != scratchIndex))
-                cg()->stopUsingRegister(dummy);
+                cg()->stopUsingRegister(dummyReg);
         }
     }
 
@@ -576,9 +576,12 @@ TR::Register *TR::AMD64SystemLinkage::buildVolatileAndReturnDependencies(TR::Nod
         if (callNode->getDataType() == TR::Address)
             returnRegister = cg()->allocateCollectedReferenceRegister();
         else {
-            returnRegister = cg()->allocateRegister(returnKind);
-            if (callNode->getDataType() == TR::Float)
-                returnRegister->setIsSinglePrecision();
+            if (returnKind == TR_VRF) {
+                returnRegister = (callNode->getDataType() == TR::Float) ? cg()->allocateScalarSinglePrecisionRegister()
+                                                                        : cg()->allocateScalarDoublePrecisionRegister();
+            } else {
+                returnRegister = cg()->allocateRegister(returnKind);
+            }
         }
 
         deps->addPostCondition(returnRegister, returnRegIndex, cg());
@@ -644,8 +647,8 @@ int32_t TR::AMD64SystemLinkage::buildArgs(TR::Node *callNode, TR::RegisterDepend
         } else if (layoutResult.abstract & TR::parmLayoutResult::IN_LINKAGE_REG) {
             TR_RegisterKinds regKind = layoutResult.regs[0].regKind;
             uint32_t regIndex = layoutResult.regs[0].regIndex;
-            TR_ASSERT(regKind == TR_GPR || regKind == TR_FPR, "linkage registers includes TR_GPR and TR_FPR\n");
-            rregIndex = (regKind == TR_FPR) ? getProperties().getFloatArgumentRegister(regIndex)
+            TR_ASSERT(regKind == TR_GPR || regKind == TR_VRF, "linkage registers includes TR_GPR and TR_VRF");
+            rregIndex = (regKind == TR_VRF) ? getProperties().getFloatArgumentRegister(regIndex)
                                             : getProperties().getIntegerArgumentRegister(regIndex);
         } else {
             offset = layoutResult.offset;
@@ -901,7 +904,7 @@ bool TR::AMD64SystemLinkage::layoutTypeInRegs(TR::DataType type, uint16_t &intAr
                 intArgs++;
             if (floatArgs < maxFloatArgs) {
                 layoutResult.regs[0].regIndex = floatArgs++;
-                layoutResult.regs[0].regKind = TR_FPR;
+                layoutResult.regs[0].regKind = TR_VRF;
             } else
                 goto FAIL_TO_LAYOUT_IN_REGS;
             return true;

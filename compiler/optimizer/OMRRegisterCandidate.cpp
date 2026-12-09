@@ -193,7 +193,11 @@ TR_RegisterKinds OMR::RegisterCandidate::getRegisterKinds()
 {
     TR::DataType dt = getDataType();
     if (dt == TR::Float || dt == TR::Double)
+#if defined(TR_TARGET_X86)
+        return TR_VRF;
+#else
         return TR_FPR;
+#endif
     else if (dt.isVector() || dt.isMask())
         return TR_VRF;
     else

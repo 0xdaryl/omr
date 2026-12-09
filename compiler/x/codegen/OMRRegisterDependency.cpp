@@ -128,90 +128,111 @@ OMR::X86::RegisterDependencyConditions::RegisterDependencyConditions(TR::Node *n
 
             if (highGlobalRegNum > -1)
                 realHighRegNum = (TR::RealRegister::RegNum)cg->getGlobalRegister(highGlobalRegNum);
-        } else if (globalReg->getKind() == TR_FPR) {
-            realRegNum = (TR::RealRegister::RegNum)(cg->getGlobalRegister(globalRegNum));
         } else {
             TR_ASSERT_FATAL_WITH_NODE(node, false, "invalid global register kind %d, reg=%p", globalReg->getKind(),
                 globalReg);
         }
 
         if (registers.find(globalReg)) {
-            if (globalReg->getKind() == TR_GPR) {
-                bool containsInternalPointer = false;
-                TR::RegisterPair *globalRegPair = globalReg->getRegisterPair();
-                if (globalRegPair) {
-                    highGlobalReg = globalRegPair->getHighOrder();
-                    globalReg = globalRegPair->getLowOrder();
-                } else if (child->getHighGlobalRegisterNumber() > -1)
-                    TR_ASSERT(0, "Long child does not have a register pair\n");
+            switch (globalReg->getKind()) {
+                case TR_GPR: {
+                    bool containsInternalPointer = false;
+                    TR::RegisterPair *globalRegPair = globalReg->getRegisterPair();
+                    if (globalRegPair) {
+                        highGlobalReg = globalRegPair->getHighOrder();
+                        globalReg = globalRegPair->getLowOrder();
+                    } else if (child->getHighGlobalRegisterNumber() > -1)
+                        TR_ASSERT(0, "Long child does not have a register pair\n");
 
-                if (globalReg->getPinningArrayPointer())
-                    containsInternalPointer = true;
-
-                copyReg = (globalReg->containsCollectedReference() && !containsInternalPointer)
-                    ? cg->allocateCollectedReferenceRegister()
-                    : cg->allocateRegister();
-
-                if (containsInternalPointer) {
-                    copyReg->setContainsInternalPointer();
-                    copyReg->setPinningArrayPointer(globalReg->getPinningArrayPointer());
-                }
-
-                TR::Instruction *prevInstr = cg->getAppendInstruction();
-                TR::Instruction *placeToAdd = prevInstr;
-                if (prevInstr && prevInstr->getOpCode().isFusableCompare()) {
-                    TR::Instruction *prevPrevInstr = prevInstr->getPrev();
-                    if (prevPrevInstr) {
-                        logprintf(comp->getOption(TR_TraceCG), comp->log(),
-                            "Moving reg reg copy earlier (after %p) in %s\n", prevPrevInstr, comp->signature());
-                        placeToAdd = prevPrevInstr;
-                    }
-                }
-
-                Inst_RegReg(placeToAdd, OP::MOVRegReg(), copyReg, globalReg, cg);
-
-                if (highGlobalReg) {
-                    generateRegcopyDebugCounter(cg, "gpr-pair");
-                    containsInternalPointer = false;
-                    if (highGlobalReg->getPinningArrayPointer())
+                    if (globalReg->getPinningArrayPointer())
                         containsInternalPointer = true;
 
-                    highCopyReg = (highGlobalReg->containsCollectedReference() && !containsInternalPointer)
+                    copyReg = (globalReg->containsCollectedReference() && !containsInternalPointer)
                         ? cg->allocateCollectedReferenceRegister()
                         : cg->allocateRegister();
 
                     if (containsInternalPointer) {
-                        highCopyReg->setContainsInternalPointer();
-                        highCopyReg->setPinningArrayPointer(highGlobalReg->getPinningArrayPointer());
+                        copyReg->setContainsInternalPointer();
+                        copyReg->setPinningArrayPointer(globalReg->getPinningArrayPointer());
                     }
 
-                    Inst_RegReg(OP::MOV4RegReg, node, highCopyReg, highGlobalReg, cg);
-                } else {
-                    generateRegcopyDebugCounter(cg, "gpr");
-                    highCopyReg = NULL;
+                    TR::Instruction *prevInstr = cg->getAppendInstruction();
+                    TR::Instruction *placeToAdd = prevInstr;
+                    if (prevInstr && prevInstr->getOpCode().isFusableCompare()) {
+                        TR::Instruction *prevPrevInstr = prevInstr->getPrev();
+                        if (prevPrevInstr) {
+                            logprintf(comp->getOption(TR_TraceCG), comp->log(),
+                                "Moving reg reg copy earlier (after %p) in %s\n", prevPrevInstr, comp->signature());
+                            placeToAdd = prevPrevInstr;
+                        }
+                    }
+
+                    Inst_RegReg(placeToAdd, OP::MOVRegReg(), copyReg, globalReg, cg);
+
+                    if (highGlobalReg) {
+                        generateRegcopyDebugCounter(cg, "gpr-pair");
+                        containsInternalPointer = false;
+                        if (highGlobalReg->getPinningArrayPointer())
+                            containsInternalPointer = true;
+
+                        highCopyReg = (highGlobalReg->containsCollectedReference() && !containsInternalPointer)
+                            ? cg->allocateCollectedReferenceRegister()
+                            : cg->allocateRegister();
+
+                        if (containsInternalPointer) {
+                            highCopyReg->setContainsInternalPointer();
+                            highCopyReg->setPinningArrayPointer(highGlobalReg->getPinningArrayPointer());
+                        }
+
+                        Inst_RegReg(OP::MOV4RegReg, node, highCopyReg, highGlobalReg, cg);
+                    } else {
+                        generateRegcopyDebugCounter(cg, "gpr");
+                        highCopyReg = NULL;
+                    }
+
+                    break;
                 }
-            } else if (globalReg->getKind() == TR_FPR) {
-                generateRegcopyDebugCounter(cg, "fpr");
-                if (globalReg->isSinglePrecision()) {
-                    copyReg = cg->allocateSinglePrecisionRegister(TR_FPR);
-                    Inst_RegReg(OP::MOVAPSRegReg, node, copyReg, child->getRegister(), cg);
-                } else {
-                    copyReg = cg->allocateRegister(TR_FPR);
-                    Inst_RegReg(OP::MOVAPDRegReg, node, copyReg, child->getRegister(), cg);
+
+                case TR_VRF: {
+                    generateRegcopyDebugCounter(cg, "vrf");
+                    copyReg = cg->allocateVectorRegister(globalReg->getVRFLengthInBytes());
+                    OP::Mnemonic op;
+                    switch (globalReg->getVRFLengthInBytes()) {
+                        case 4:
+                            op = OP::MOVAPSRegReg;
+                            break;
+                        case 8:
+                            op = OP::MOVAPDRegReg;
+                            break;
+                        case 16:
+                            op = OP::MOVDQURegReg;
+                            break;
+                        case 32:
+                            op = OP::VMOVDQUYmmYmm;
+                            break;
+                        case 64:
+                            op = OP::VMOVDQUZmmZmm;
+                            break;
+                        default:
+                            TR_ASSERT_FATAL(0, "Unexpected TR_VRF size %d", globalReg->getVRFLengthInBytes());
+                    }
+
+                    Inst_RegReg(op, node, copyReg, child->getRegister(), cg);
+                    break;
                 }
-            } else if (globalReg->getKind() == TR_VRF) {
-                generateRegcopyDebugCounter(cg, "vrf");
-                copyReg = cg->allocateRegister(TR_VRF);
-                OP::Mnemonic op = cg->comp()->target().cpu.supportsAVX() ? OP::VMOVDQUYmmYmm : OP::MOVDQURegReg;
-                op = cg->comp()->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512F) ? OP::VMOVDQUZmmZmm : op;
-                Inst_RegReg(op, node, copyReg, child->getRegister(), cg);
-            } else if (globalReg->getKind() == TR_VMR) {
-                generateRegcopyDebugCounter(cg, "vmr");
-                copyReg = cg->allocateRegister(TR_VMR);
-                OP::Mnemonic op = cg->comp()->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512BW)
-                    ? OP::KMOVQMaskMask
-                    : OP::KMOVWMaskMask;
-                Inst_RegReg(op, node, copyReg, child->getRegister(), cg);
+
+                case TR_VMR: {
+                    generateRegcopyDebugCounter(cg, "vmr");
+                    copyReg = cg->allocateRegister(TR_VMR);
+                    OP::Mnemonic op = cg->comp()->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512BW)
+                        ? OP::KMOVQMaskMask
+                        : OP::KMOVWMaskMask;
+                    Inst_RegReg(op, node, copyReg, child->getRegister(), cg);
+                    break;
+                }
+
+                default:
+                    break;
             }
 
             globalReg = copyReg;
@@ -234,7 +255,7 @@ OMR::X86::RegisterDependencyConditions::RegisterDependencyConditions(TR::Node *n
                 addPreCondition(highGlobalReg, realHighRegNum, cg);
                 addPostCondition(highGlobalReg, realHighRegNum, cg);
             }
-        } else if (globalReg->getKind() == TR_FPR || globalReg->getKind() == TR_VRF) {
+        } else if (globalReg->getKind() == TR_VRF) {
             addPreCondition(globalReg, realRegNum, cg);
             addPostCondition(globalReg, realRegNum, cg);
         }
@@ -632,19 +653,43 @@ void OMR::X86::RegisterDependencyGroup::assignRegisters(TR::Instruction *current
                     TR::MemoryReference *tempMR = MRef_sym(virtReg->getBackingStorage()->getSymbolReference(), cg);
 
                     OP::Mnemonic op;
-                    if (assignedReg->getKind() == TR_FPR) {
-                        op = (assignedReg->isSinglePrecision()) ? OP::MOVSSRegMem : (cg->getXMMDoubleLoadOpCode());
-                    } else if (assignedReg->getKind() == TR_VMR) {
-                        op = OP::KMOVWMaskMem;
+                    switch (assignedReg->getKind()) {
+                        case TR_GPR:
+                            op = OP::LRegMem();
+                            break;
 
-                        if (cg->comp()->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512BW)) {
-                            op = OP::KMOVQMaskMem;
-                        }
-                    } else if (assignedReg->getKind() == TR_VRF) {
-                        op = cg->comp()->target().cpu.supportsAVX() ? OP::VMOVDQUYmmMem : OP::MOVDQURegMem;
-                        op = cg->comp()->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512F) ? OP::VMOVDQUZmmMem : op;
-                    } else {
-                        op = OP::LRegMem();
+                        case TR_VRF:
+                            switch (virtReg->getVRFLengthInBytes()) {
+                                case 4:
+                                    op = OP::MOVSSRegMem;
+                                    break;
+                                case 8:
+                                    op = cg->getXMMDoubleLoadOpCode();
+                                    break;
+                                case 16:
+                                    op = OP::MOVDQURegMem;
+                                    break;
+                                case 32:
+                                    op = OP::VMOVDQUYmmMem;
+                                    break;
+                                case 64:
+                                    op = OP::VMOVDQUZmmMem;
+                                    break;
+                                default:
+                                    TR_ASSERT_FATAL(0, "Unexpected TR_VRF size %d", virtReg->getVRFLengthInBytes());
+                            }
+                            break;
+
+                        case TR_VMR:
+                            op = OP::KMOVWMaskMem;
+
+                            if (cg->comp()->target().cpu.supportsFeature(OMR_FEATURE_X86_AVX512BW)) {
+                                op = OP::KMOVQMaskMem;
+                            }
+                            break;
+
+                        default:
+                            break;
                     }
 
                     TR::X86RegMemInstruction *inst = new (cg->trHeapMemory())
@@ -748,8 +793,8 @@ void OMR::X86::RegisterDependencyGroup::assignRegisters(TR::Instruction *current
             dependentRealReg = machine->getRealRegister(dependentRegNum);
 
             if (dependentRealReg->getState() == TR::RealRegister::Free) {
-                if (virtReg->getKind() == TR_FPR || virtReg->getKind() == TR_VRF)
-                    machine->coerceXMMRegisterAssignment(currentInstruction, virtReg, dependentRegNum);
+                if (virtReg->getKind() == TR_VRF)
+                    machine->coerceVRFRegisterAssignment(currentInstruction, virtReg, dependentRegNum);
                 else
                     machine->coerceGPRegisterAssignment(currentInstruction, virtReg, dependentRegNum);
 
@@ -772,8 +817,8 @@ void OMR::X86::RegisterDependencyGroup::assignRegisters(TR::Instruction *current
             dependentRegNum = dependencies[i]->getRealRegister();
             dependentRealReg = machine->getRealRegister(dependentRegNum);
             if (dependentRealReg != assignedReg) {
-                if (virtReg->getKind() == TR_FPR || virtReg->getKind() == TR_VRF)
-                    machine->coerceXMMRegisterAssignment(currentInstruction, virtReg, dependentRegNum);
+                if (virtReg->getKind() == TR_VRF)
+                    machine->coerceVRFRegisterAssignment(currentInstruction, virtReg, dependentRegNum);
                 else
                     machine->coerceGPRegisterAssignment(currentInstruction, virtReg, dependentRegNum);
                 virtReg->block();
@@ -822,7 +867,7 @@ void OMR::X86::RegisterDependencyGroup::assignRegisters(TR::Instruction *current
             for (auto i = firstNoRegAssoc; i <= lastNoRegAssoc; i++) {
                 virtReg = dependencies[i]->getRegister();
                 if (toRealRegister(virtReg->getAssignedRealRegister()) == NULL) {
-                    if (virtReg->getKind() == TR_FPR || virtReg->getKind() == TR_VRF || virtReg->getKind() == TR_VMR)
+                    if (virtReg->getKind() == TR_VRF || virtReg->getKind() == TR_VMR)
                         machine->coerceGPRegisterAssignment(currentInstruction, virtReg, TR_QuadWordReg);
                     else
                         machine->coerceGPRegisterAssignment(currentInstruction, virtReg);
@@ -879,8 +924,8 @@ void OMR::X86::RegisterDependencyGroup::setDependencyInfo(uint32_t index, TR::Re
             // other live registers.
             //
             cg->getLiveRegisters(TR_GPR)->setAssociation(vr, realReg);
-        } else if ((vr->getKind() == TR_FPR || vr->getKind() == TR_VRF) && !isAssocRegDependency) {
-            cg->getLiveRegisters(TR_FPR)->setAssociation(vr, realReg);
+        } else if ((vr->getKind() == TR_VRF) && !isAssocRegDependency) {
+            cg->getLiveRegisters(TR_VRF)->setAssociation(vr, realReg);
         }
     }
 }
@@ -946,14 +991,14 @@ uint32_t OMR::X86::RegisterDependencyConditions::numReferencedGPRegisters(TR::Co
 
     for (int32_t i = 0; i < _numPreConditions; i++) {
         reg = _preConditions->getRegisterDependency(i)->getRegister();
-        if (reg && (reg->getKind() == TR_GPR || reg->getKind() == TR_FPR || reg->getKind() == TR_VRF)) {
+        if (reg && (reg->getKind() == TR_GPR || reg->getKind() == TR_VRF)) {
             total++;
         }
     }
 
     for (int32_t i = 0; i < _numPostConditions; i++) {
         reg = _postConditions->getRegisterDependency(i)->getRegister();
-        if (reg && (reg->getKind() == TR_GPR || reg->getKind() == TR_FPR || reg->getKind() == TR_VRF)) {
+        if (reg && (reg->getKind() == TR_GPR || reg->getKind() == TR_VRF)) {
             total++;
         }
     }

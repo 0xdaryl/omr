@@ -131,7 +131,6 @@ void TR_OutlinedInstructions::generateOutlinedInstructionsDispatch()
                 case TR_GPR:
                     mov = OP::MOVRegReg();
                     break;
-                case TR_FPR:
                 case TR_VRF:
                     mov = OP::MOVDQURegReg;
                     break;
