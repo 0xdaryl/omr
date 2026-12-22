@@ -424,7 +424,7 @@ void TR::X86SystemLinkage::createPrologue(TR::Instruction *cursor)
     // Entry breakpoint
     //
     if (comp()->getOption(TR_EntryBreakPoints)) {
-        cursor = new (trHeapMemory()) TR::Instruction(OP::INT3, cursor, cg());
+        cursor = Inst0(cursor, OP::INT3, cg());
     }
 
     // Allocate the stack frame
